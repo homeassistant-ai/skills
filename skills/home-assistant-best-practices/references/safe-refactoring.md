@@ -49,7 +49,7 @@ Record every location found. This list becomes your update checklist for Step 4.
 
 ### Step 3: Make the change
 
-Rename the entity, replace the template sensor, or restructure the automation.
+If the search did not cover integration config entries, tell the user before making the change. Then rename the entity, replace the template sensor, or restructure the automation.
 
 ### Step 4: Update every consumer
 
