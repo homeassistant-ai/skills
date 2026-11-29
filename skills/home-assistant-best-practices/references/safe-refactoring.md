@@ -39,11 +39,13 @@ Search every component type that references entity IDs. Do not limit searches to
 | Dashboards | Search dashboard configs for the entity ID via the HA API or grep `.storage/lovelace*`, `ui-lovelace.yaml`. A rename does not update storage-mode (UI-edited) dashboards (→ see [Storage-Mode-Dashboards](#storage-mode-dashboards-storagelovelace)) |
 | Scripts | grep `scripts.yaml` |
 | Scenes | grep `scenes.yaml` |
-| Config-Entry-based groups | `GET /api/config/config_entries/entry?type=config&domain=group` — members in `options.entities`; entity registry renames do NOT update these automatically (→ see Config-Entry-Groups section) |
-| Config-Entry integrations (Min/Max Helper, Better Thermostat and other custom integrations) | `GET /api/config/config_entries/entry` — scan `data` and `options` fields for the old entity ID; entity registry renames do NOT update these fields. Single-source helpers (Threshold, Generic Thermostat, Derivative, ...) update themselves (→ see Config-Entry-Data section) |
+| Config-Entry-based groups | `GET /api/config/config_entries/entry?domain=group` lists the group entries but not their members. Read each group's members from its Options Flow; entity registry renames do NOT update them (→ see Config-Entry-Groups section) |
+| Config-Entry integrations (Min/Max Helper and custom integrations) | The entry list has no `data` or `options` field. Read `options` from the Options Flow of each entry with `supports_options: true`, and `data` from a reconfigure flow when the entry has `supports_reconfigure: true`. Entity registry renames do NOT update Min/Max. Single-source helpers (Threshold, Generic Thermostat, Derivative, ...) update themselves (→ see Config-Entry-Data section) |
 | Other | Check AppDaemon apps, Node-RED flows, Pyscript scripts, or any custom integration that references entity IDs |
 
 Record every location found. This list becomes your update checklist for Step 4.
+
+**No search proves an entity is unused.** An integration can keep an entity ID in its config entry's `data` (for example in a template), which the entry list does not show. When you report an entity as unused or safe to rename, list what you searched and say that integration config entries were not covered. Do not tell the user to delete an entity on the search result alone.
 
 ### Step 3: Make the change
 
@@ -55,7 +57,7 @@ Work through each location from your Step 2 checklist. Update every reference to
 
 ### Step 5: Verify
 
-1. **Search for the OLD identifier** across all component types. Expect zero results.
+1. **Search for the OLD identifier** across all component types. Expect zero results. Zero results does not cover integration config entries (→ see Step 2).
    - Search for the old entity ID via the HA API or grep all config files.
 2. **Search for the NEW identifier** to confirm all expected locations reference it.
 3. **Reload or check dashboards** if entity IDs changed.
@@ -148,14 +150,11 @@ Group member entity IDs are stored in `options.entities` of the group's Config E
 List all Config-Entry-based groups to get their `entry_id` values:
 
 ```http
-GET /api/config/config_entries/entry?type=config&domain=group
+GET /api/config/config_entries/entry?domain=group
 ```
 
-> **Note:** Some HA MCP integrations may not expose all fields from the Config Entries API
-> response — in particular, `options.entities` may be absent. Use the REST endpoint above
-> to confirm current group members directly.
-
-To inspect current members of a specific group, initiate an Options Flow and read
+The list returns each entry's `entry_id`, `title` and `state`, but no `options`, so it
+does not show members. To inspect current members of a specific group, initiate an Options Flow and read
 `suggested_value` in the returned `data_schema.entities` field:
 
 ```http
@@ -211,7 +210,7 @@ Flow is the only way to read current group members.
 
 ## Config-Entry Data — Blind Spots for entity registry renames
 
-**Only some integrations follow a rename.** Integrations that collect entity_ids during their setup flow store them in the Config Entry — not in YAML and not in the Entity Registry. A helper built on one source entity listens for registry renames, rewrites its own `options` and reloads (Threshold has done so since 2025.6). A helper with a list of entities, a UI group, or a custom integration does not, so its references keep pointing to the old (now non-existent) entity ID.
+**Only some integrations follow a rename.** Integrations that collect entity_ids during their setup flow store them in the Config Entry — not in YAML and not in the Entity Registry. A helper built on one source entity listens for registry renames, rewrites its own `options` and reloads (Threshold has done so since 2025.6). A helper with a list of entities or a UI group does not, so its references keep pointing to the old (now non-existent) entity ID. A custom integration may or may not follow a rename: check it.
 
 | Integration | Storage field | Fields containing entity_ids | Follows a rename (2026.9) |
 |---|---|---|---|
@@ -220,7 +219,6 @@ Flow is the only way to read current group members.
 | Generic Hygrostat | `options` | `humidifier`, `target_sensor` | ✅ |
 | Derivative, Integration, Statistics, Trend, Utility Meter, Switch-as-X | `options` | the source entity | ✅ |
 | Min/Max Helper | `options` | `entity_ids` | ❌ |
-| **Better Thermostat** (custom) | `data` (not accessible via REST — see note below) | `temperature_sensor`, `humidity_sensor`, `outdoor_sensor`, `window_sensors` | ❌ |
 
 UI groups keep their members in `options.entities` and do not follow a rename either (→ see [Config-Entry-Groups](#config-entry-groups)).
 
@@ -228,19 +226,25 @@ UI groups keep their members in `options.entities` and do not follow a rename ei
 
 **Timing:** Patch Config-Entry data fields **before the HA restart**. An integration that starts with stale entity_ids can cause integration setup failures on restart.
 
-**Scan via REST API:**
-```http
-GET /api/config/config_entries/entry
-```
-Iterate the returned entries and check `data` and `options` fields for the old entity ID.
+**Scan:** `GET /api/config/config_entries/entry` lists `entry_id`, `domain`, `title`, `state`, `supports_options` and `supports_reconfigure`, but no `data` or `options`, for every integration. Three ways to see stored values, each partial:
 
-> **Note:** Some custom integrations (including Better Thermostat) do not expose their entity references in `data` or `options` via this endpoint — the fields may appear empty even when the integration is configured. For these integrations, the REST scan will return no matches; the Fix section below documents whether an alternative fix path exists.
+- `options`: when the entry has `supports_options: true`, open its Options Flow and read `suggested_value` or `default` in `data_schema` (pattern in [Config-Entry-Groups](#config-entry-groups)).
+- `data`: when the entry has `supports_reconfigure: true`, open its reconfigure flow and read `suggested_value` or `default` the same way:
+
+```http
+POST /api/config/config_entries/flow
+{"handler": "<domain>", "entry_id": "<entry_id>"}
+```
+
+- Diagnostics: `GET /api/diagnostics/config_entry/<entry_id>` returns what the integration's diagnostics include, when it has diagnostics. Some include `data`, with the values the integration chooses redacted.
+
+Abandon each flow you open only to read (`DELETE /api/config/config_entries/options/flow/<flow_id>` or `DELETE /api/config/config_entries/flow/<flow_id>`). A form with several steps shows only its first step's values.
 
 **Fix:**
 
-For an integration marked ❌ that stores entity_ids in `options` (Min/Max Helper): use the Options Flow. See the Config-Entry-Groups section above for the full Options Flow pattern. Integrations marked ✅ need no patch; after the rename, check that their options show the new ID.
+For Min/Max Helper (marked ❌), or a custom integration that keeps entity_ids in `options`: use the Options Flow. See the Config-Entry-Groups section above for the full Options Flow pattern. Integrations marked ✅ need no patch; after the rename, check that their options show the new ID.
 
-For integrations that store entity_ids in `data` (Better Thermostat): `data` fields written during the initial Config Flow setup have no standard API for post-setup mutation — the Options Flow updates `options` only. No API-based fix path exists. Document this limitation to the user before proceeding with a rename. This is the one operation in this guide that a fetch-before-write rollback cannot undo, so treat the rename as irreversible: offer the user a full backup, and before renaming wait for their answer on the backup and their go-ahead for the rename itself — see [backups #when-a-full-backup-earns-its-cost](backups.md#when-a-full-backup-earns-its-cost).
+For an integration that keeps an entity ID in `data` and has neither an Options Flow nor a reconfigure flow that edits it, no API-based fix path exists. Document this limitation to the user before proceeding with a rename. This is the one operation in this guide that a fetch-before-write rollback cannot undo, so treat the rename as irreversible: offer the user a full backup, and before renaming wait for their answer on the backup and their go-ahead for the rename itself — see [backups #when-a-full-backup-earns-its-cost](backups.md#when-a-full-backup-earns-its-cost).
 
 ---
 
