@@ -416,8 +416,13 @@ A `for:` clause (on `state` / `numeric_state` triggers, and on the `state` condi
 continuity breaks — including two cases that are easy to miss:
 
 - **Every Home Assistant restart.** On restart the state is *restored* but `last_changed` is
-  re-stamped to start-up time, so the duration clock restarts from zero. The same applies to
-  `{{ now() - x.last_changed }}` duration math in templates.
+  re-stamped to start-up time, so a `state` condition's `for:` restarts from zero. The same applies to
+  `{{ now() - x.last_changed }}` duration math in templates. A **trigger's** `for:` countdown is held
+  in memory, so a restart cancels it, and a new one starts only on a matching state change after the
+  trigger is armed. Triggers are armed after the start event's listeners have run (so automations
+  don't fire during start-up), and group helpers write their first state in that window: a group's
+  `unavailable` → `off` at start-up fires nothing, and the trigger stays silent until the entity next
+  changes. A "turn the light off after the room is clear for 1 hour" automation then never fires.
 - **A momentary `unavailable`.** Cloud-, Wi-Fi- and hub-backed entities routinely flick to
   `unavailable` for a few seconds; each blip resets the clock.
 
@@ -448,6 +453,31 @@ conditions:
 
 An `input_datetime` restores its value across restarts and is untouched by `unavailable` blips, so
 only the real start/stop events move it.
+
+**Restart catch-up for "off after N" automations** (occupancy lights, light-on timers): a separate
+automation on the `homeassistant` `start` trigger waits N, then acts only if a `state` condition with
+`for:` N still holds. That condition's clock starts at start-up, so it never acts early, and a room
+that became occupied meanwhile fails the check and is left to its own automation. Don't act at start
+itself: occupancy sensors still read clear while they come up.
+
+```yaml
+triggers:
+  - trigger: homeassistant
+    event: start
+actions:
+  - parallel:   # one branch per room
+      - sequence:
+          - delay: {minutes: 30}
+          - if:
+              - condition: state
+                entity_id: binary_sensor.kitchen_occupancy
+                state: "off"
+                for: {minutes: 30}
+            then:
+              - action: light.turn_off
+                target: {entity_id: light.kitchen}
+mode: restart
+```
 
 **Diagnosing:** if a `last_changed` looks wrong, compare it against a stable entity such as `sun.sun`.
 When several entities' `last_changed` all jumped to the same time — one that isn't sunrise/sunset —
