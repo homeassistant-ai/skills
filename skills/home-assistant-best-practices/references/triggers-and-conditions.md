@@ -420,9 +420,11 @@ continuity breaks — including two cases that are easy to miss:
   `{{ now() - x.last_changed }}` duration math in templates. A **trigger's** `for:` countdown is held
   in memory, so a restart cancels it, and a new one starts only on a matching state change after the
   trigger is armed. Triggers are armed after the start event's listeners have run (so automations
-  don't fire during start-up), and group helpers write their first state in that window: a group's
-  `unavailable` → `off` at start-up fires nothing, and the trigger stays silent until the entity next
-  changes. A "turn the light off after the room is clear for 1 hour" automation then never fires.
+  don't fire during start-up), and group helpers write their first state in that window. When the
+  members already have their states, a group's `unavailable` → `off` at start-up fires nothing, and
+  the trigger stays silent until the entity next changes: a "turn the light off after the room is
+  clear for 1 hour" automation then never fires. (A group whose members are still `unavailable` at
+  that point changes later, after arming, and that change does reach the trigger.)
 - **A momentary `unavailable`.** Cloud-, Wi-Fi- and hub-backed entities routinely flick to
   `unavailable` for a few seconds; each blip resets the clock.
 
@@ -457,8 +459,11 @@ only the real start/stop events move it.
 **Restart catch-up for "off after N" automations** (occupancy lights, light-on timers): a separate
 automation on the `homeassistant` `start` trigger waits N, then acts only if a `state` condition with
 `for:` N still holds. That condition's clock starts at start-up, so it never acts early, and a room
-that became occupied meanwhile fails the check and is left to its own automation. Don't act at start
-itself: occupancy sensors still read clear while they come up.
+that became occupied meanwhile fails the check and is left to its own automation. For a light-on
+timer, test the light instead: `state: "on"` with `for:` N, so a light switched on after start-up
+still gets its full N. Copy the original automation's other off-path conditions (time windows,
+override flags) into each branch, or the catch-up overrides them. Don't act at start itself:
+occupancy sensors still read clear while they come up.
 
 ```yaml
 triggers:
