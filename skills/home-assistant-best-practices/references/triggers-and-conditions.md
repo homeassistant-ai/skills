@@ -457,7 +457,7 @@ only the real start/stop events move it.
 trigger, so that must be a `state` trigger with only `to:`
 ([why](#from-misses-a-change-that-passes-through-unavailable)). For a light-on timer, test the light
 (`state: "on"`). Copy the original's other conditions into each branch, except those that test the trigger,
-and add a `state` condition that the original automation is `on`, so disabling it also stops its catch-up.
+and add a `state` condition that the original automation is `on` (checked only when the wait ends).
 
 ```yaml
 triggers:
@@ -472,6 +472,9 @@ actions:
                 entity_id: binary_sensor.kitchen_occupancy
                 state: "off"
                 for: {minutes: 30}
+              - condition: state
+                entity_id: automation.kitchen_lights_auto_off
+                state: "on"
             then:
               - action: light.turn_off
                 target: {entity_id: light.kitchen}
