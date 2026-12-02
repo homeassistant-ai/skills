@@ -294,7 +294,7 @@ The low-battery keys `battery.became_low`/`no_longer_low` (and conditions `batte
 | 2026.8 | Moon family (`moon.phase_changed` trigger; `moon.is_phase` / `moon.is_waning` / `moon.is_waxing` conditions) and vibration family (`vibration.detected` / `vibration.cleared` triggers; `vibration.is_detected` / `vibration.is_not_detected` conditions). Do not emit either on 2026.7 |
 | 2026.9 | Sun family again: `sun.golden_hour_started` / `_ended` and `sun.blue_hour_started` / `_ended`, each taking `options.period`: `any` (default) / `morning` / `evening`, plus `sun.midnight_sun_started` / `_ended` and `sun.polar_night_started` / `_ended` for polar latitudes; conditions `sun.is_golden_hour` / `sun.is_blue_hour` with the same `options.period`, and `sun.is_midnight_sun` / `sun.is_polar_night` |
 
-Since 2026.7, `options.for` durations on **conditions** are primed from recorded history, so a freshly created or reloaded condition does not restart its duration clock from zero. Trigger `for:` clocks still reset as described in [`for:` duration resets](#for-duration-resets-on-restart-and-on-unavailable).
+Since 2026.7, `options.for` durations on **conditions** are primed from recorded history, so a freshly created or reloaded condition does not restart its duration clock from zero. Trigger `for:` countdowns are not primed: a restart loses them and an `unavailable` blip resets them, as described in [`for:` duration resets](#for-duration-resets-on-restart-and-on-unavailable).
 
 The generic triggers below remain fully supported and are the right choice when no purpose-specific block matches the intent (attribute changes, template-derived conditions, webhooks, MQTT, etc.). As with everything in this file, create and update automations through the config API — the YAML shows the config shape, not a file to hand-edit.
 
@@ -412,12 +412,15 @@ triggers:
 ### `for:` duration resets on restart and on `unavailable`
 
 A `for:` clause (on `state` / `numeric_state` triggers, and on the `state` condition) measures
-**continuous** time the entity has held the matching state. The clock resets to zero whenever that
-continuity breaks — including two cases that are easy to miss:
+**continuous** time the entity has held the matching state. Two cases that are easy to miss break
+that continuity: a condition's clock restarts from zero, and a trigger's countdown is cancelled (after
+a restart it may never start again):
 
-- **Every Home Assistant restart.** On restart the state is *restored* but `last_changed` is
-  re-stamped to start-up time, so the duration clock restarts from zero. The same applies to
-  `{{ now() - x.last_changed }}` duration math in templates.
+- **Every Home Assistant restart.** `last_changed` is re-stamped to start-up time, so a `state`
+  condition's `for:` and `{{ now() - x.last_changed }}` math restart from zero. A **trigger's** `for:`
+  countdown is lost, and a new one starts only on a matching change after the trigger is armed.
+  Triggers are armed late in start-up, so one can miss an entity's first state (group helpers write
+  theirs just before) and stay silent until the next matching change.
 - **A momentary `unavailable`.** Cloud-, Wi-Fi- and hub-backed entities routinely flick to
   `unavailable` for a few seconds; each blip resets the clock.
 
@@ -449,13 +452,41 @@ conditions:
 An `input_datetime` restores its value across restarts and is untouched by `unavailable` blips, so
 only the real start/stop events move it.
 
+**Restart catch-up for "off after N":** a separate automation waits N after start, then acts only if a
+`state` condition with `for:` N holds. Any later change fails the check and is left to the original
+trigger, so that must be a `state` trigger with only `to:`
+([why](#from-misses-a-change-that-passes-through-unavailable)). For a light-on timer, test the light
+(`state: "on"`). Copy the original's other conditions into each branch, except those that test the trigger,
+and add a `state` condition that the original automation is `on` (checked only when the wait ends).
+
+```yaml
+triggers:
+  - trigger: homeassistant
+    event: start
+actions:
+  - parallel:   # one branch per room
+      - sequence:
+          - delay: {minutes: 30}
+          - if:
+              - condition: state
+                entity_id: binary_sensor.kitchen_occupancy
+                state: "off"
+                for: {minutes: 30}
+              - condition: state
+                entity_id: automation.kitchen_lights_auto_off
+                state: "on"
+            then:
+              - action: light.turn_off
+                target: {entity_id: light.kitchen}
+```
+
 **Diagnosing:** if a `last_changed` looks wrong, compare it against a stable entity such as `sun.sun`.
 When several entities' `last_changed` all jumped to the same time — one that isn't sunrise/sunset —
 that was a restart re-stamp, not a real state change.
 
 > 2026.7+ primes `options.for` duration tracking for purpose-specific **conditions** from recorded
-> history, so those don't restart from zero on creation/reload. The resets described here still
-> apply to trigger `for:` clauses and to `last_changed`-based template math.
+> history, so those don't restart from zero on creation/reload. Trigger `for:` countdowns are still
+> lost on restart, and `last_changed`-based template math still restarts from zero.
 
 ### `unavailable` arms a numeric state trigger
 
