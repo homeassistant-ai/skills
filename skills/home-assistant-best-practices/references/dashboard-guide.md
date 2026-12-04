@@ -572,7 +572,7 @@ Custom cards predating sections views (early 2024) that haven't updated since ar
 | Issue | Solution |
 |-------|----------|
 | url_path rejected | New dashboards need a hyphen: `my-dashboard` not `mydashboard`. |
-| `config_not_found` on the default dashboard | Send `"url_path": null` (or omit it), not `"lovelace"`. |
+| `config_not_found` ("No config found.") reading the default dashboard | It is auto-generated and has no saved config to read. A `lovelace/config/save` with a null `url_path` creates one. |
 | Entity not found | Use full entity ID: `light.living_room` not `living_room` |
 | Features not working | Match feature type to entity domain (e.g., `light-brightness` only works on `light.*`) |
 | Custom card not loading | Check resource type is `module` and verify URL is accessible |
