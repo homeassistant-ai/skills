@@ -36,7 +36,7 @@ graders:
   # `options:`, or in another item or in `actions`, does not count.
   - type: regex
     name: double-press-uses-press-count
-    pattern: '^( *)- (?=(?:.*\n(?:[ \t]*\n)*\1  )*?[^\n]*?\btrigger:[ \t]*button\.pressed\b)(?=(?:.*\n(?:[ \t]*\n)*\1  )*?(?:[^\n]*?\boptions"?[ \t]*:[ \t]*\{[^}\n]*?\bpress_count"?[ \t]*:[ \t]*"?2\b|( *)"?options"?[ \t]*:[ \t]*(?:#[^\n]*)?(?:\n(?:[ \t]*\n)*\1  \2 +.*)*?\n(?:[ \t]*\n)*\1  \2 +"?press_count"?[ \t]*:[ \t]*"?2\b))(?=(?:.*\n(?:[ \t]*\n)*\1  )*?[^\n]*?\bevent\.bedroom_remote_button_1\b)'
+    pattern: '^( *)- (?=(?:.*\n(?:[ \t]*\n)*\1  )*?[^\n]*?\btrigger"?[ \t]*:[ \t]*["'']?button\.pressed\b)(?=(?:.*\n(?:[ \t]*\n)*\1  )*?(?:[^\n]*?\boptions"?[ \t]*:[ \t]*\{[^}\n]*?\bpress_count"?[ \t]*:[ \t]*"?2\b|( *)"?options"?[ \t]*:[ \t]*(?:#[^\n]*)?(?:\n(?:[ \t]*\n)*\1  \2 +.*)*?\n(?:[ \t]*\n)*\1  \2 +"?press_count"?[ \t]*:[ \t]*"?2\b))(?=(?:.*\n(?:[ \t]*\n)*\1  )*?[^\n]*?\bevent\.bedroom_remote_button_1\b)'
     flags: m
     match: contains
 
@@ -46,7 +46,7 @@ graders:
   # above.
   - type: regex
     name: hold-uses-held-interval
-    pattern: '^( *)- (?=(?:.*\n(?:[ \t]*\n)*\1  )*?[^\n]*?\btrigger:[ \t]*button\.held\b)(?=(?:.*\n(?:[ \t]*\n)*\1  )*?(?:[^\n]*?\boptions"?[ \t]*:[ \t]*\{[^}\n]*?\binterval"?[ \t]*:|( *)"?options"?[ \t]*:[ \t]*(?:#[^\n]*)?(?:\n(?:[ \t]*\n)*\1  \2 +.*)*?\n(?:[ \t]*\n)*\1  \2 +"?interval"?[ \t]*:))(?=(?:.*\n(?:[ \t]*\n)*\1  )*?[^\n]*?\bevent\.bedroom_remote_button_1\b)'
+    pattern: '^( *)- (?=(?:.*\n(?:[ \t]*\n)*\1  )*?[^\n]*?\btrigger"?[ \t]*:[ \t]*["'']?button\.held\b)(?=(?:.*\n(?:[ \t]*\n)*\1  )*?(?:[^\n]*?\boptions"?[ \t]*:[ \t]*\{[^}\n]*?\binterval"?[ \t]*:|( *)"?options"?[ \t]*:[ \t]*(?:#[^\n]*)?(?:\n(?:[ \t]*\n)*\1  \2 +.*)*?\n(?:[ \t]*\n)*\1  \2 +"?interval"?[ \t]*:))(?=(?:.*\n(?:[ \t]*\n)*\1  )*?[^\n]*?\bevent\.bedroom_remote_button_1\b)'
     flags: m
     match: contains
 
