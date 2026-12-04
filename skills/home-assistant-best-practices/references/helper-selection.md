@@ -410,6 +410,8 @@ write the YAML platform.
 
 **Value type differs:** the flow's `offset` is a **number of days** (0–27 since 2026.12; 0–28 before); the YAML
 platform's `offset` is a duration (`cv.time_period`).
+Upgrading to 2026.12 changes an existing flow offset of 28 days to 27, so a monthly meter
+resets on the 28th day of the period instead of the 29th.
 
 With `tariffs` set (e.g. `["peak", "offpeak"]`), the helper creates a `select` entity whose
 options are the tariffs, plus one sensor per tariff; `tariffs: []` creates no select. Switch

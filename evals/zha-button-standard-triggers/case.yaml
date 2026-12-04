@@ -29,18 +29,23 @@ graders:
     min: 1
 
   # A `button.pressed` trigger with `press_count: 2` in the same trigger
-  # block (a quoted "2" is accepted; HA coerces it to an int).
+  # block (a quoted "2" is accepted; HA coerces it to an int). The trigger
+  # key may follow `- id:`. The span stops at the next list item that is a
+  # mapping (`- id:`, `- trigger:`, `- action:`), at an `actions`,
+  # `conditions`, `sequence` or `variables` key, and at a top-level line, so
+  # an option elsewhere in the answer does not count.
   - type: regex
     name: double-press-uses-press-count
-    pattern: '^\s*-\s*trigger:\s*button\.pressed\b[\s\S]{0,200}?\bpress_count"?\s*:\s*"?2\b'
+    pattern: '^\s*(?:-\s+)?trigger:\s*button\.pressed\b(?:(?!^\s*-\s+[\w.]+\s*:|^\s*(?:actions?|conditions?|sequence|variables)\s*:|^\S)[\s\S]){0,300}?\bpress_count"?\s*:\s*"?2\b'
     flags: m
     match: contains
 
   # A `button.held` trigger with an `interval` option in the same trigger
-  # block, so the dimming repeats while the button stays held.
+  # block, so the dimming repeats while the button stays held. Same block
+  # limits as the grader above.
   - type: regex
     name: hold-uses-held-interval
-    pattern: '^\s*-\s*trigger:\s*button\.held\b[\s\S]{0,250}?\binterval"?\s*:'
+    pattern: '^\s*(?:-\s+)?trigger:\s*button\.held\b(?:(?!^\s*-\s+[\w.]+\s*:|^\s*(?:actions?|conditions?|sequence|variables)\s*:|^\S)[\s\S]){0,300}?\binterval"?\s*:'
     flags: m
     match: contains
 
