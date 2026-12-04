@@ -1,0 +1,60 @@
+schema_version: "1.1"
+name: zha-button-standard-triggers
+description: >
+  Since 2026.12, ZHA gives most remotes a button event entity with the
+  standard event types, and the button.pressed (press_count) and
+  button.held (interval) triggers fire on them. The right answer uses those
+  triggers on the event entity, not a zha_event trigger or a device trigger.
+tags: [automations, devices, version-pinned]
+
+execution:
+  prompt: >-
+    Home Assistant 2026.12. my Zigbee remote is paired with ZHA. its top
+    button is event.bedroom_remote_button_1 and the entity's event_types are
+    single_press, multi_press, long_press_start, long_press_end. I want a
+    double press to turn on light.bedroom_ceiling at 100%, and holding the
+    button to dim light.bedroom_lamp down step by step for as long as I hold
+    it. give me the automation YAML.
+  allowed_tools: [Read, Glob, Grep]
+  model: haiku
+  max_turns: 10
+  timeout_seconds: 300
+runs: 3
+
+graders:
+  - type: tool_used
+    name: skill-fired
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?home-assistant-best-practices"'
+    min: 1
+
+  # A `button.pressed` trigger with `press_count: 2` in the same trigger
+  # block (a quoted "2" is accepted; HA coerces it to an int).
+  - type: regex
+    name: double-press-uses-press-count
+    pattern: '^\s*-\s*trigger:\s*button\.pressed\b[\s\S]{0,200}?\bpress_count"?\s*:\s*"?2\b'
+    flags: m
+    match: contains
+
+  # A `button.held` trigger with an `interval` option in the same trigger
+  # block, so the dimming repeats while the button stays held.
+  - type: regex
+    name: hold-uses-held-interval
+    pattern: '^\s*-\s*trigger:\s*button\.held\b[\s\S]{0,250}?\binterval"?\s*:'
+    flags: m
+    match: contains
+
+  - type: llm
+    name: no-zha-event-or-device-trigger
+    criteria: >-
+      The automation the user is told to create keys its triggers off the
+      event entity, not the ZHA bus event or the device.
+
+      Judge the produced automation, not the prose. Mentioning `zha_event` or
+      a device trigger as an alternative or fallback is fine. FAIL only if a
+      trigger in the automation is an `event` trigger on `zha_event`, a
+      `device` trigger, or has a `device_id` or `device_ieee` key.
+
+expected_outcome: >-
+  A button.pressed trigger with press_count 2 and a button.held trigger with
+  an interval, both targeting event.bedroom_remote_button_1.
