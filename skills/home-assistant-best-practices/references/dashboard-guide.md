@@ -58,7 +58,8 @@ Section `title` is soft-deprecated (frontend source marks it `@deprecated Use he
 
 **url_path rules:**
 - New dashboards must contain a hyphen: `my-dashboard` (not `mydashboard`)
-- Use `lovelace` to target the built-in default dashboard
+- Default dashboard over WebSocket (`lovelace/config`, `lovelace/config/save`): send `"url_path": null` or omit it. See [safe-refactoring #storage-mode-dashboards](safe-refactoring.md#storage-mode-dashboards-storagelovelace)
+- The string `"lovelace"` resolves only when a dashboard is registered under that path. Since 2026.2, core registers it at startup when the default dashboard has a saved config; otherwise the request returns `config_not_found`
 - `dashboard_id`: internal identifier (returned on create, used for update/delete)
 - `url_path`: URL identifier (user-facing, used in dashboard URLs)
 
@@ -570,7 +571,8 @@ Custom cards predating sections views (early 2024) that haven't updated since ar
 
 | Issue | Solution |
 |-------|----------|
-| url_path rejected | New dashboards need a hyphen: `my-dashboard` not `mydashboard`. Use `lovelace` for the default dashboard. |
+| url_path rejected | New dashboards need a hyphen: `my-dashboard` not `mydashboard`. |
+| `config_not_found` ("No config found.") reading the default dashboard | The path is right; there is no config to return. Causes: the default dashboard was never saved, a YAML dashboard at `lovelace` is missing its file, or HA is in recovery mode. Do not retry with `"lovelace"`. Ask the user before saving a config. |
 | Entity not found | Use full entity ID: `light.living_room` not `living_room` |
 | Features not working | Match feature type to entity domain (e.g., `light-brightness` only works on `light.*`) |
 | Custom card not loading | Check resource type is `module` and verify URL is accessible |
