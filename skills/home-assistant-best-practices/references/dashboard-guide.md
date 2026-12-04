@@ -572,7 +572,7 @@ Custom cards predating sections views (early 2024) that haven't updated since ar
 | Issue | Solution |
 |-------|----------|
 | url_path rejected | New dashboards need a hyphen: `my-dashboard` not `mydashboard`. |
-| `config_not_found` ("No config found.") reading the default dashboard | The default storage dashboard is auto-generated and has no saved config. A `lovelace/config/save` with a null `url_path` creates one. That is **Take control**: one-way, and the dashboard stops auto-updating, so ask the user first. A YAML dashboard at `lovelace` gives the same error when its file is missing. |
+| `config_not_found` ("No config found.") reading the default dashboard | The path is right; there is no config to return. Causes: the default dashboard was never saved, a YAML dashboard at `lovelace` is missing its file, or HA is in recovery mode. Do not retry with `"lovelace"`. Ask the user before saving a config. |
 | Entity not found | Use full entity ID: `light.living_room` not `living_room` |
 | Features not working | Match feature type to entity domain (e.g., `light-brightness` only works on `light.*`) |
 | Custom card not loading | Check resource type is `module` and verify URL is accessible |
