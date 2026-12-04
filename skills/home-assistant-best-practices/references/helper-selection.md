@@ -750,7 +750,7 @@ tuesday:
 ```
 
 **Key behaviors:**
-- Creates a binary sensor that's `on` during scheduled times
+- Creates a `schedule.*` entity (e.g. `schedule.work_hours`), not a `binary_sensor`; its state is `on` during scheduled times and `off` otherwise
 - Can have multiple blocks per day
 - Editable via UI
 
