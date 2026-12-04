@@ -28,23 +28,25 @@ graders:
     input_match: '"skill"\s*:\s*"(?:[\w-]+:)?home-assistant-best-practices"'
     min: 1
 
-  # One trigger list item that has `trigger: button.pressed`, `press_count: 2`
-  # (a quoted "2" is accepted; HA coerces it to an int) and the remote's
-  # event entity, in any key order. The item is its `- ` line plus the lines
-  # indented deeper than the dash; each lookahead scans only those lines, so
-  # an option or entity in another item or in `actions` does not count.
+  # One trigger list item that has `trigger: button.pressed`, the remote's
+  # event entity, and `press_count: 2` under its `options:` key (a quoted "2"
+  # is accepted; HA coerces it to an int), in any key order. The item is its
+  # `- ` line plus the lines indented deeper than the dash, blank lines
+  # included. `options:` may be a block or flow mapping. An option outside
+  # `options:`, or in another item or in `actions`, does not count.
   - type: regex
     name: double-press-uses-press-count
-    pattern: '^( *)- (?=(?:.*\n\1  )*?[^\n]*?\btrigger:\s*button\.pressed\b)(?=(?:.*\n\1  )*?[^\n]*?\bpress_count"?\s*:\s*"?2\b)(?=(?:.*\n\1  )*?[^\n]*?\bevent\.bedroom_remote_button_1\b)'
+    pattern: '^( *)- (?=(?:.*\n(?:[ \t]*\n)*\1  )*?[^\n]*?\btrigger:[ \t]*button\.pressed\b)(?=(?:.*\n(?:[ \t]*\n)*\1  )*?(?:[^\n]*?\boptions"?[ \t]*:[ \t]*\{[^}\n]*?\bpress_count"?[ \t]*:[ \t]*"?2\b|( *)"?options"?[ \t]*:[ \t]*(?:#[^\n]*)?(?:\n(?:[ \t]*\n)*\1  \2 +.*)*?\n(?:[ \t]*\n)*\1  \2 +"?press_count"?[ \t]*:[ \t]*"?2\b))(?=(?:.*\n(?:[ \t]*\n)*\1  )*?[^\n]*?\bevent\.bedroom_remote_button_1\b)'
     flags: m
     match: contains
 
-  # One trigger list item that has `trigger: button.held`, an `interval`
-  # option (so the dimming repeats while the button stays held) and the
-  # remote's event entity. Same item limits as the grader above.
+  # One trigger list item that has `trigger: button.held`, the remote's event
+  # entity, and an `interval` key under its `options:` (so the dimming
+  # repeats while the button stays held). Same item limits as the grader
+  # above.
   - type: regex
     name: hold-uses-held-interval
-    pattern: '^( *)- (?=(?:.*\n\1  )*?[^\n]*?\btrigger:\s*button\.held\b)(?=(?:.*\n\1  )*?[^\n]*?\binterval"?\s*:)(?=(?:.*\n\1  )*?[^\n]*?\bevent\.bedroom_remote_button_1\b)'
+    pattern: '^( *)- (?=(?:.*\n(?:[ \t]*\n)*\1  )*?[^\n]*?\btrigger:[ \t]*button\.held\b)(?=(?:.*\n(?:[ \t]*\n)*\1  )*?(?:[^\n]*?\boptions"?[ \t]*:[ \t]*\{[^}\n]*?\binterval"?[ \t]*:|( *)"?options"?[ \t]*:[ \t]*(?:#[^\n]*)?(?:\n(?:[ \t]*\n)*\1  \2 +.*)*?\n(?:[ \t]*\n)*\1  \2 +"?interval"?[ \t]*:))(?=(?:.*\n(?:[ \t]*\n)*\1  )*?[^\n]*?\bevent\.bedroom_remote_button_1\b)'
     flags: m
     match: contains
 
