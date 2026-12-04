@@ -136,7 +136,81 @@ target:
 Many integrations now represent a stateless button press as an **event entity** rather than
 a bus event or a device trigger. Where one exists and is stable, it is the best target — a
 normal entity, so it can be renamed, is reachable by area or label, and survives a device
-re-add as long as the integration assigns a stable unique ID. Trigger on it with
+re-add as long as the integration assigns a stable unique ID.
+
+Which trigger to use depends on the values in the entity's `event_types` attribute. Read
+them off the entity rather than guessing.
+
+Two Zigbee stacks need a check first:
+
+- **ZHA creates button `event.*` entities with standard event types since 2026.12, for
+  most remotes and wall switches.** Check the device's entities first: use the `button`
+  triggers below if one is there, otherwise the [`zha_event` pattern](#zha-zigbee-home-automation).
+- **Zigbee2MQTT's event entities are experimental and off by default.** They need
+  `homeassistant: {experimental_event_entities: true}`, and Z2M documents both the feature
+  and its event-type names as subject to change. Prefer its autodiscovered `device` trigger
+  or an `mqtt` trigger unless the user has already opted in.
+
+### Standard event types: `button.*` triggers (2026.12+)
+
+The standard event types are exactly these six strings: `single_press`, `multi_press`
+(with a `press_count` attribute), `press_start`, `press_end`, `long_press_start`,
+`long_press_end`. Names that look alike, such as Shelly's `double_push` or Hue's
+`long_press`, are not standard. If the `event_types` of an `event` entity with
+`device_class: button` has standard values, use the `button` triggers.
+
+In 2026.12, only these integrations report standard types:
+
+- ZHA (most remotes and wall switches) and ISY994: all the `button` triggers
+- Lutron Caséta and OpenDisplay: `button.pressed` only
+
+Every other integration (Hue, Shelly, ...) uses `event.received`. Each device declares only
+some of the six types, so check its `event_types` against the table.
+
+`single_press` and `multi_press` are new in 2026.12. Before 2026.12, `multi_press` was
+named `multi_press_end` and the `press_count` attribute was named `multi_press_count`.
+ISY994 renamed its types in 2026.12 (`press_end` to `single_press`, `multi_press_end` to
+`multi_press`), so an ISY994 automation that matches the old values must be updated.
+
+| Goal | Trigger / condition | Needs in `event_types` |
+|---|---|---|
+| Single press | `button.pressed` | `single_press`, `press_end` or `press_start`; uses the first of these, in this order, that the entity has |
+| Double/triple press | `button.pressed`, `options.press_count: 2` | `multi_press` |
+| Hold (once, or repeat with `options.interval` < 30 s) | `button.held` | `long_press_start` or `long_press_end`; repeat needs both |
+| Release after a hold | `button.hold_ended` | `long_press_start` and `long_press_end` |
+| "Shift key": other button held now | condition `button.is_being_held` (`options.for` < 30 s) | `long_press_start` and `long_press_end` |
+
+```yaml
+triggers:
+  - trigger: button.pressed
+    target:
+      entity_id: event.hallway_switch_button_1
+    options:
+      press_count: 2            # omit for a single press
+    id: double
+  - trigger: button.held
+    target:
+      entity_id: event.hallway_switch_button_1
+    options:
+      interval:
+        milliseconds: 500       # fires again every 0.5 s while held; trigger.repeat_count is 0, then 1, 2, ...
+    id: dim
+```
+
+- An entity that lacks the needed type never fires; the trace records **Did not trigger**.
+  Say so instead of writing a trigger that cannot fire.
+- A button that reports both `single_press` and `multi_press` waits briefly before
+  `single_press`, so a single-press automation starts after a short delay.
+- `button.pressed` with `press_count` above 1 never fires for `button` and `input_button`
+  entities. `button.held`, `button.hold_ended` and `button.is_being_held` ignore `button`
+  and `input_button` entities, because those cannot report a hold.
+- After 30 seconds of holding, `button.held` stops repeating and `button.is_being_held`
+  turns false. `button.hold_ended` does not fire then; it needs a real release.
+
+### Integration-specific event types: `event.received`
+
+If `event_types` has none of the six standard values (Hue reports `initial_press`,
+`short_release`, `long_press`, ... in 2026.12), the `button` triggers never fire. Use
 `event.received`:
 
 ```yaml
@@ -149,23 +223,12 @@ triggers:
         - short_release   # values are integration-defined; read them off the entity
 ```
 
-The available `event_type` values come from the entity's own `event_types` attribute —
-read them rather than guessing. A plain `state` trigger on the entity fires on *any* event
+A plain `state` trigger on the entity fires on *any* event
 type, which is the right choice only when you genuinely want all of them.
 
-No double-press value in that list means the device does not report one. For example, HA's
+No double-press value in `event_types` means the device does not report one. For example, HA's
 Hue integration leaves `double_short_release` out of every Hue button's `event_types`. Say
 so, and offer to count two presses within a short window instead of inventing a value.
-
-Two Zigbee stacks are exceptions:
-
-- **ZHA added an event platform in 2026.10, but no ZHA device or quirk in that release
-  creates an `event.*` entity.** Check the device's entities first: use `event.received` if
-  one is there, otherwise the `zha_event` pattern below.
-- **Zigbee2MQTT's event entities are experimental and off by default** — they need
-  `homeassistant: {experimental_event_entities: true}`, and Z2M documents both the feature
-  and its event-type names as subject to change. Prefer its autodiscovered `device` trigger
-  or an `mqtt` trigger unless the user has already opted in.
 
 ### ZHA (Zigbee Home Automation)
 
@@ -173,7 +236,7 @@ ZHA buttons fire `zha_event` events. When the device has no `event.*` entity, us
 
 ```yaml
 # RIGHT — device_ieee is persistent across re-adds
-#    (fallback — use event.received if the device has an event.* entity)
+#    (fallback: use the button triggers if the device has an event.* entity)
 triggers:
   - trigger: event
     event_type: zha_event
@@ -228,8 +291,8 @@ triggers:
 
 | Aspect | ZHA | Zigbee2MQTT |
 |--------|-----|-------------|
-| `event.*` entities | Platform since 2026.10; none created by any device in 2026.10 | Experimental, off by default |
-| Trigger type | `event` trigger | `device` trigger or `mqtt` trigger |
+| `event.*` entities | Most remotes since 2026.12, standard event types | Experimental, off by default |
+| Trigger type | `button.*` triggers; `event` trigger when no `event.*` entity | `device` trigger or `mqtt` trigger |
 | Identifier | `device_ieee` (persistent) | `device_id` (autodiscovered) |
 | Event name | `zha_event` | MQTT device trigger |
 | Button actions | `command` field | `type` and `subtype` |
@@ -520,7 +583,7 @@ Read left to right and stop at the first column that applies.
 
 | Device type | Purpose-specific (check first) | Generic fallback | Zigbee specifics |
 |-------------|-------------------------------|------------------|------------------|
-| Button/Remote | `event.received` on the `event.*` entity, when one exists | `state` on the `event.*` entity (fires on any event type) | ZHA without an `event.*` entity: `event` trigger on `zha_event` + `device_ieee`. Z2M: `device` or `mqtt` trigger |
+| Button/Remote | `button.pressed` / `button.held` / `button.hold_ended` when `event_types` has standard types (2026.12+), otherwise `event.received` on the `event.*` entity | `state` on the `event.*` entity (fires on any event type) | ZHA without an `event.*` entity: `event` trigger on `zha_event` + `device_ieee`. Z2M: `device` or `mqtt` trigger |
 | Motion sensor | `motion.detected` / `motion.cleared` | `state` | — |
 | Door/Window | `door.opened` / `door.closed`, `window.opened` / `window.closed` | `state` | — |
 | Temperature | `temperature.crossed_threshold` / `temperature.changed` | `numeric_state` or `state` | — |

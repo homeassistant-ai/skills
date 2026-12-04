@@ -385,7 +385,7 @@ automation:
 name: "Daily Energy"
 source: sensor.energy_consumption
 cycle: daily                  # required — the key is `cycle`, not `meter_type`
-offset: 0                     # required, default 0 — NUMBER OF DAYS (0-28) in the flow
+offset: 0                     # required, default 0; NUMBER OF DAYS (0-27; 0-28 before 2026.12)
 tariffs: []                   # required, default [] — e.g. ["peak", "offpeak"]
 net_consumption: false        # required, default false
 delta_values: false           # required, default false
@@ -408,7 +408,7 @@ platform has no `none` — omit `cycle` instead.
 the fixed `cycle` list. A non-standard billing period is the usual reason to
 write the YAML platform.
 
-**Value type differs:** the flow's `offset` is a **number of days** (0–28); the YAML
+**Value type differs:** the flow's `offset` is a **number of days** (0–27 since 2026.12; 0–28 before); the YAML
 platform's `offset` is a duration (`cv.time_period`).
 
 With `tariffs` set (e.g. `["peak", "offpeak"]`), the helper creates a `select` entity whose

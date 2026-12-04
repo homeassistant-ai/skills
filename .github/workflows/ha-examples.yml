@@ -19,7 +19,7 @@ env:
   # Pull requests check against this tag, so a new Home Assistant release does
   # not fail an unrelated PR. Scheduled and manual runs check the latest
   # release; when one fails, fix the examples and bump this tag in that PR.
-  HA_PINNED_TAG: "2026.9.3"
+  HA_PINNED_TAG: "2026.12.0"
 
 jobs:
   check:
