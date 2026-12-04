@@ -28,24 +28,23 @@ graders:
     input_match: '"skill"\s*:\s*"(?:[\w-]+:)?home-assistant-best-practices"'
     min: 1
 
-  # A `button.pressed` trigger with `press_count: 2` in the same trigger
-  # block (a quoted "2" is accepted; HA coerces it to an int). The trigger
-  # key may follow `- id:`. The span stops at the next list item that is a
-  # mapping (`- id:`, `- trigger:`, `- action:`), at an `actions`,
-  # `conditions`, `sequence` or `variables` key, and at a top-level line, so
-  # an option elsewhere in the answer does not count.
+  # One trigger list item that has `trigger: button.pressed`, `press_count: 2`
+  # (a quoted "2" is accepted; HA coerces it to an int) and the remote's
+  # event entity, in any key order. The item is its `- ` line plus the lines
+  # indented deeper than the dash; each lookahead scans only those lines, so
+  # an option or entity in another item or in `actions` does not count.
   - type: regex
     name: double-press-uses-press-count
-    pattern: '^\s*(?:-\s+)?trigger:\s*button\.pressed\b(?:(?!^\s*-\s+[\w.]+\s*:|^\s*(?:actions?|conditions?|sequence|variables)\s*:|^\S)[\s\S]){0,300}?\bpress_count"?\s*:\s*"?2\b'
+    pattern: '^( *)- (?=(?:.*\n\1  )*?[^\n]*?\btrigger:\s*button\.pressed\b)(?=(?:.*\n\1  )*?[^\n]*?\bpress_count"?\s*:\s*"?2\b)(?=(?:.*\n\1  )*?[^\n]*?\bevent\.bedroom_remote_button_1\b)'
     flags: m
     match: contains
 
-  # A `button.held` trigger with an `interval` option in the same trigger
-  # block, so the dimming repeats while the button stays held. Same block
-  # limits as the grader above.
+  # One trigger list item that has `trigger: button.held`, an `interval`
+  # option (so the dimming repeats while the button stays held) and the
+  # remote's event entity. Same item limits as the grader above.
   - type: regex
     name: hold-uses-held-interval
-    pattern: '^\s*(?:-\s+)?trigger:\s*button\.held\b(?:(?!^\s*-\s+[\w.]+\s*:|^\s*(?:actions?|conditions?|sequence|variables)\s*:|^\S)[\s\S]){0,300}?\binterval"?\s*:'
+    pattern: '^( *)- (?=(?:.*\n\1  )*?[^\n]*?\btrigger:\s*button\.held\b)(?=(?:.*\n\1  )*?[^\n]*?\binterval"?\s*:)(?=(?:.*\n\1  )*?[^\n]*?\bevent\.bedroom_remote_button_1\b)'
     flags: m
     match: contains
 
