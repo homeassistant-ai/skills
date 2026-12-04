@@ -70,6 +70,8 @@ actions:
 # -----------------------------------------------------------------------------
 # Demonstrates: ZHA event trigger, device_ieee (persistent), trigger_id, choose
 # Best practice: Use device_ieee instead of device_id for ZHA
+# If the remote has a button `event.*` entity (most remotes and wall switches since 2026.12), prefer the
+# `button.pressed` / `button.held` triggers. See device-control.md#buttonremote-patterns.
 
 ---
 id: bedroom_remote_control
