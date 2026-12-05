@@ -51,7 +51,14 @@ only when they show the same model IDs; after a release, rerun `main` as the new
 - Check structure with a regex and keep the llm judge for meaning. The Sonnet judge failed
   correct YAML in four graders (a `motion.detected` trigger line, a `floor_id` target); a
   regex on the key line cannot misread it.
-- To run several cases together, give them a tag: a repeated `--case` keeps only the last one.
+- A regex that checks keys in one YAML trigger must stay inside that list item. Otherwise it
+  matches a key from another trigger or from `actions`. Anchor on `^( *)- `, let each line after
+  it continue only with `\n\1  `, and check each key with its own lookahead so key order does
+  not matter. `evals/zha-button-standard-triggers/case.yaml` has the pattern. Before committing,
+  test it in `node` against answers that should pass (other key order, flow `{...}` mapping,
+  quoted keys, blank lines) and answers that should fail (the key in another item).
+- To run several cases together, give them a tag: a repeated `--case` keeps only the last one,
+  and `--case` does not expand `[...]` or `{...}` globs (it matches nothing and gives no error).
 - Read both arms. A case that scores lower with the skill than without means the skill teaches
   something wrong; the `vacuum.clean_area` example once did.
 
