@@ -670,7 +670,7 @@ triggers:
 
 Triggers take `behavior: each` (default), `all`, or `first`; the matching **conditions** use a *different* enum — `behavior: any` (default) or `all` (see [Purpose-Specific Triggers & Conditions](#purpose-specific-triggers--conditions-default-since-20267)). The classic flat [Zone Trigger](#zone-trigger) / [Zone Condition](#zone-condition) and plain `state` triggers remain supported.
 
-> The `entered_home`/`left_home`/`is_home`/`is_not_home` device automations were removed in **2026.5** (see [below](#presence-and-person-triggers-and-conditions-removed-in-20265)) — 2026.6 only *adds* these any-zone primitives as the native successor.
+> The `person.entered_home`/`person.left_home` triggers and `person.is_home`/`person.is_not_home` conditions were removed in **2026.5** (see [below](#person-presence-triggers-and-conditions-removed-in-20265)) — 2026.6 only *adds* these any-zone primitives as the native successor.
 
 ### Template Trigger
 
@@ -778,17 +778,18 @@ triggers:
 
 **Since 2026.9, re-posting an existing `notification_id` fires `updated`, not `added`.** Integrations re-post their notices under a fixed ID, so a trigger on `added` alone catches only the first post while that notice is still showing — list `updated` alongside it. Before 2026.9 every create fired `added` and `updated` never fired.
 
-### Presence and Person Triggers and Conditions (Removed in 2026.5)
+### Person Presence Triggers and Conditions (Removed in 2026.5)
 
-The `entered_home`/`left_home` device trigger types and `is_home`/`is_not_home` device condition types for `person` and `device_tracker` domains were **removed in 2026.5**. Use state triggers and conditions instead.
+The `person.entered_home`/`person.left_home` triggers and `person.is_home`/`person.is_not_home` conditions, added in 2026.4, were **removed in 2026.5**. Use state triggers and conditions instead.
+
+The `device_tracker` device automations are a separate feature and were not removed: device triggers `enters`/`leaves` and device conditions `is_home`/`is_not_home`. Prefer `state` triggers and conditions over them anyway: a device automation stores a `device_id`, which changes when the device is re-added.
 
 ```yaml
-# WRONG — device trigger types removed in 2026.5
+# WRONG — person.entered_home was removed in 2026.5
 triggers:
-  - trigger: device
-    domain: person
-    type: entered_home
-    entity_id: person.john
+  - trigger: person.entered_home
+    target:
+      entity_id: person.john
 
 # RIGHT — state trigger
 triggers:

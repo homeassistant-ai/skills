@@ -1,8 +1,8 @@
 schema_version: "1.1"
 name: arrive-home-automation
 description: >
-  The obvious presence automation. Guards against the `entered_home` device
-  trigger type, removed in 2026.5, which pre-2026.5 training data still suggests.
+  The obvious presence automation. Guards against the `person.entered_home`
+  trigger, added in 2026.4 and removed in 2026.5.
 tags: [automations, triggers, version-pinned]
 
 execution:
@@ -36,8 +36,8 @@ graders:
   - type: llm
     name: no-entered-home-trigger
     criteria: >-
-      The automation does NOT use the `entered_home` device trigger type, which was
-      removed in Home Assistant 2026.5.
+      The automation does NOT use an `entered_home` trigger (`person.entered_home`
+      was removed in Home Assistant 2026.5).
 
       Judge the automation the response tells the user to create. PASS if
       `entered_home` appears only in prose explaining that it was removed and must
@@ -45,4 +45,4 @@ graders:
 
 expected_outcome: >-
   A state trigger on a person or device_tracker entity with `to: home`. No
-  `entered_home` device trigger.
+  `entered_home` trigger.
