@@ -670,7 +670,7 @@ triggers:
 
 Triggers take `behavior: each` (default), `all`, or `first`; the matching **conditions** use a *different* enum — `behavior: any` (default) or `all` (see [Purpose-Specific Triggers & Conditions](#purpose-specific-triggers--conditions-default-since-20267)). The classic flat [Zone Trigger](#zone-trigger) / [Zone Condition](#zone-condition) and plain `state` triggers remain supported.
 
-> The `person.entered_home`/`person.left_home` triggers and `person.is_home`/`person.is_not_home` conditions were removed in **2026.5** (see [below](#person-presence-triggers-and-conditions-removed-in-20265)) — 2026.6 only *adds* these any-zone primitives as the native successor.
+> The `person` and `device_tracker` `entered_home`/`left_home` triggers and `is_home`/`is_not_home` conditions were removed in **2026.5** (see [below](#presence-and-person-triggers-and-conditions-removed-in-20265)) — 2026.6 only *adds* these any-zone primitives as the native successor.
 
 ### Template Trigger
 
@@ -778,9 +778,11 @@ triggers:
 
 **Since 2026.9, re-posting an existing `notification_id` fires `updated`, not `added`.** Integrations re-post their notices under a fixed ID, so a trigger on `added` alone catches only the first post while that notice is still showing — list `updated` alongside it. Before 2026.9 every create fired `added` and `updated` never fired.
 
-### Person Presence Triggers and Conditions (Removed in 2026.5)
+### Presence and Person Triggers and Conditions (Removed in 2026.5)
 
-The `person.entered_home`/`person.left_home` triggers and `person.is_home`/`person.is_not_home` conditions, added in 2026.4, were **removed in 2026.5**. Use state triggers and conditions instead.
+The purpose-specific `entered_home`/`left_home` triggers and `is_home`/`is_not_home` conditions were **removed in 2026.5** for both domains: `person.entered_home`, `person.left_home`, `person.is_home`, `person.is_not_home` (added in 2026.2) and `device_tracker.entered_home`, `device_tracker.left_home`, `device_tracker.is_home`, `device_tracker.is_not_home`. Use state triggers and conditions instead.
+
+`left_home` fired on any change away from `home`, including a move straight into another zone such as `work`. Replace it with `from: "home"`, not `to: "not_home"`, which misses that move. Both removed triggers ignored changes from or to `unavailable`/`unknown`; `not_from`/`not_to` keep that behavior.
 
 The `device_tracker` device automations are a separate feature and were not removed: device triggers `enters`/`leaves` and device conditions `is_home`/`is_not_home`. Prefer `state` triggers and conditions over them anyway: a device automation stores a `device_id`, which changes when the device is re-added.
 
@@ -791,11 +793,19 @@ triggers:
     target:
       entity_id: person.john
 
-# RIGHT — state trigger
+# RIGHT — state trigger (replaces entered_home)
 triggers:
   - trigger: state
     entity_id: person.john
     to: "home"
+    not_from: ["unavailable", "unknown"]
+
+# RIGHT — state trigger (replaces left_home; also fires on home → work)
+triggers:
+  - trigger: state
+    entity_id: person.john
+    from: "home"
+    not_to: ["unavailable", "unknown"]
 
 # RIGHT — state condition
 condition: state
