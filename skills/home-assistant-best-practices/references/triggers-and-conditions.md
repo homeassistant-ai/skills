@@ -784,7 +784,7 @@ The purpose-specific `entered_home`/`left_home` triggers and `is_home`/`is_not_h
 
 `left_home` fired on any change away from `home`, including a move straight into another zone such as `work`. Replace it with `from: "home"`, not `to: "not_home"`, which misses that move. Both removed triggers ignored changes from or to `unavailable`/`unknown`; `not_from`/`not_to` keep that behavior.
 
-A state trigger on several people fires each time any of them changes, so it does not replace `left_home` with `behavior: last` (fire once everyone in the target has left). For "last person leaves", trigger on `zone.home` with `to: "0"`: a zone's state is the number of `person` entities in it. It does not count `device_tracker` entities.
+A state trigger on several people fires each time any of them changes, so it does not replace `left_home` with `behavior: last` (fire once everyone in the target has left). When the target is every person, trigger on `zone.home` with `to: "0"`: a zone's state is the number of `person` entities in it. It does not count `device_tracker` entities. For a subset, trigger on those entities with `from: "home"` and add a `not` condition holding a `state: "home"` condition for each.
 
 The `device_tracker` device automations are a separate feature and were not removed: device triggers `enters`/`leaves` and device conditions `is_home`/`is_not_home`. Prefer `state` triggers and conditions over them anyway: a device automation stores a `device_id`, which changes when the device is re-added.
 
@@ -809,7 +809,7 @@ triggers:
     from: "home"
     not_to: ["unavailable", "unknown"]
 
-# RIGHT — last person leaves (replaces left_home with behavior: last)
+# RIGHT — last person leaves, when the target is every person (replaces left_home with behavior: last)
 triggers:
   - trigger: state
     entity_id: zone.home
