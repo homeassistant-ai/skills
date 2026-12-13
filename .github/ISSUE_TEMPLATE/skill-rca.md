@@ -1,6 +1,6 @@
 ---
 name: Report Bad Skill Advice
-about: A skill misled your agent, or a review found a passage that is wrong. Have your agent fill out this report so we can fix the skill.
+about: A skill misled your agent. Have your agent fill out this report so we can fix the skill.
 title: "[RCA] "
 labels: rca
 ---
@@ -15,7 +15,7 @@ https://raw.githubusercontent.com/homeassistant-ai/skills/main/.github/ISSUE_TEM
 For the agent: write the report in Markdown, then either file it yourself:
 
   gh issue create --repo homeassistant-ai/skills \
-    --title "[RCA] <skill>: <one-line failure or review finding>" \
+    --title "[RCA] <skill>: <one-line failure>" \
     --body-file report.md --label rca
 
 If --label is rejected (it needs triage access), either file through the
@@ -26,31 +26,16 @@ Markdown, not rendered HTML.
 
 INSTRUCTIONS FOR THE AGENT
 
-A skill in this repository misled you, and your user saw the result.
-Or a review found a passage that is wrong or out of date, or a topic the
-skill does not cover: read FOUND BY REVIEW first.
-
-FOUND BY REVIEW: you checked the skill's text against an outside source
-(release notes, HA source, docs), and nothing went wrong on any HA
-instance. If a step failed in the user's setup or in a session someone
-relayed to you, use the normal path, even when the task was an audit or
-you also read source. In BEFORE FILING below, skip the load check, the
-tool check and the follow-the-guidance check. The Home Assistant check
-still applies. Then fill the sections like this:
-- Section 1: give the user's request verbatim, then name the release or
-  source you reviewed.
-- Section 2: one row per passage that needs a change, or per topic the
-  skill does not cover, each marked [GAP]. Action: the passage or topic
-  you checked. Result: what the release or source changed. Do not list
-  passages that are still correct.
-- Sections 3a, 3b, 3c: number the passages the same way in all three.
-  For a topic with no passage, write "No guidance found" in 3a for that
-  number.
-- Section 3b: what an agent following the passage would do now.
-- Section 4: what an agent following the passage would get wrong. Write
-  "None yet" unless it already caused a failure somewhere.
-- Section 5: put the release you reviewed in "Home Assistant version and
-  install type". Fill the other fields as usual.
+A skill in this repository misled you, or misled the agent in a session
+someone relayed to you, during a real task, and the user saw the result.
+If instead you found a wrong passage or a missing topic by reviewing the
+skill's text, and it did not mislead an agent during a real task, use
+"Report a Skill Review Finding" instead (a test you ran on purpose to
+check a passage counts as a review):
+https://raw.githubusercontent.com/homeassistant-ai/skills/main/.github/ISSUE_TEMPLATE/skill-review.md
+If an audit hit a real failure and also found other passages wrong by
+reading alone, file the failure here and the other findings there, as two
+reports.
 
 BEFORE FILING:
 - Load check. Did the skill actually load? If it never triggered, this is
@@ -91,8 +76,7 @@ BEFORE FILING:
   that row Failure, keep it in this report, and in 3c give the supported
   path or say you did not find one.
 - One failure per report. If your timeline has two unrelated [GAP] rows,
-  file two reports. A review is the exception: one report per release or
-  source reviewed.
+  file two reports.
 - Search existing issues for the same skill and failure. If a matching
   issue exists, react with thumbs-up or comment with additional context.
   Open a new issue only when the failure is unreported.
@@ -103,7 +87,6 @@ BEFORE FILING:
 
 Fill out each section below. Quote the skill content that misled you,
 list affected entities and configs, and mark the first failure point.
-For a review, follow FOUND BY REVIEW above.
 
 Write "N/A" for any section that is irrelevant.
 -->
@@ -118,7 +101,7 @@ Write "N/A" for any section that is irrelevant.
 
 List each action you took. For each, record what you did, what resulted, and its status (e.g., Success, Failure).
 
-Mark the first failing step with **[GAP]** in the `Status` column (a review marks each passage that needs a change).
+Mark the first failing step with **[GAP]** in the `Status` column.
 
 One change per row. If one step changed several things, keep them in one row and write "not attributed" in Result.
 
@@ -136,8 +119,7 @@ One change per row. If one step changed several things, keep them in one row and
 
 <!--
 Quote the SKILL.md passage or reference file section that guided
-your actions or, for a review, the passage you checked. Include the
-file name and section heading.
+your actions. Include the file name and section heading.
 If the skill offered no guidance for this scenario, write:
 "No guidance found in the skill for this scenario."
 If the skill never loaded, write "Skill did not trigger" and skip 3b and 3c.

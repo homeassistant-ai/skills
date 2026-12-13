@@ -53,6 +53,8 @@ When a skill misleads your agent — broken dashboards, failed automations, wron
 
 The template covers five sections: context, timeline, root cause, impact, and environment. A thorough report gives maintainers everything they need to fix the skill in one pass.
 
+When a review of a skill's text finds a wrong or outdated passage, or a missing topic, and the skill did not mislead an agent during a real task, use the **Report a Skill Review Finding** template instead.
+
 ## Submitting a Skill
 
 1. Fork this repository.

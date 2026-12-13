@@ -118,6 +118,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on writing and submitting 
 
 Skill misled your agent? Open an issue with the [Report Bad Skill Advice](https://github.com/homeassistant-ai/skills/issues/new?template=skill-rca.md) template and let the agent fill it in — it holds the context to trace the failure to its source in the skill.
 
+Reviewed a skill and found a wrong or outdated passage, or a missing topic? Use the [Report a Skill Review Finding](https://github.com/homeassistant-ai/skills/issues/new?template=skill-review.md) template.
+
 ## License
 
 MIT
