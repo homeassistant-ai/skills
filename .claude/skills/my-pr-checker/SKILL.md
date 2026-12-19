@@ -113,16 +113,20 @@ for i in $(seq 1 40); do
   [ "$STATE" = completed ] && break
   sleep 30
 done
-gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required --watch
+if [ "$STATE" = completed ]; then
+  gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required --watch
+else
+  echo "CodeRabbit has not reviewed $HEAD after 20 minutes"
+fi
 ```
 
-Each review records the commit it covers (`commit_id` in `gh api repos/homeassistant-ai/skills/pulls/$ARGUMENTS/reviews`). If CodeRabbit has not reviewed the head after 20 minutes, report that and stop; it may be rate limited (it says so in its PR-level comment).
+Each review records the commit it covers (`commit_id` in `gh api repos/homeassistant-ai/skills/pulls/$ARGUMENTS/reviews`). If it prints that CodeRabbit has not reviewed the head, report that and stop. CodeRabbit may be rate limited; it says so in its PR-level comment.
 
 Codex reviews a PR only when it opens or leaves draft, not after a push. To get a new Codex review after fixes, comment exactly `/review` on the PR. Each one counts against the hourly limit, so ask the user first.
 
 A question to the user pauses the loop. After the answer, make the change, push, and continue from this step.
 
-The loop ends when all required checks are green, all threads are resolved, and CodeRabbit has reviewed the head commit without opening a new thread. After 5 rounds, report what is still open instead of continuing.
+The loop ends when all required checks are green, all threads are resolved, and CodeRabbit has reviewed the head commit without opening a new thread. A round that only dismisses comments pushes nothing, so no new review comes: it ends the loop once its threads are replied to and resolved. After 5 rounds, report what is still open instead of continuing.
 
 ## Step 6: Report
 
