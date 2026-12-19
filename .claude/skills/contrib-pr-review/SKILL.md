@@ -47,14 +47,14 @@ git fetch https://github.com/homeassistant-ai/skills.git \
   && [ "$(git rev-parse refs/pr-review/$ARGUMENTS-base)" = "$BASE_SHA" ] || {
   echo "head or base moved since the metadata: delete both refs (Step 5) and start Step 0 again"; exit 1
 }
+# The three-dot diffs below need the merge base, which a shallow clone may lack.
+git merge-base "refs/pr-review/$ARGUMENTS-base" "refs/pr-review/$ARGUMENTS" > /dev/null || {
+  echo "no merge base: run git fetch --unshallow, then run this block again"; exit 1
+}
 # No hooks: a post-checkout hook would run before any review. No LFS: a PR can add an
 # .lfsconfig that points LFS downloads at its own server.
 GIT_LFS_SKIP_SMUDGE=1 git -c core.hooksPath=/dev/null worktree add --detach <scratchpad>/pr-$ARGUMENTS "refs/pr-review/$ARGUMENTS" || {
   echo "worktree add failed: remove <scratchpad>/pr-$ARGUMENTS and both refs (Step 5), then start Step 0 again"; exit 1
-}
-# The three-dot diffs below need the merge base, which a shallow clone may lack.
-git merge-base "refs/pr-review/$ARGUMENTS-base" "refs/pr-review/$ARGUMENTS" > /dev/null || {
-  echo "no merge base: run git fetch --unshallow, then run this block again"; exit 1
 }
 # Files changed between the pinned commits
 git diff --stat "refs/pr-review/$ARGUMENTS-base...refs/pr-review/$ARGUMENTS"
@@ -78,7 +78,8 @@ gh api --paginate /repos/homeassistant-ai/skills/issues/$ARGUMENTS/comments --jq
 Read the diff of the pinned commits yourself, whatever the bots said. Git shows a file with a NUL byte as `Binary files differ`, yet a shell still runs such a script. If the binary list below is not empty, read the diff again with `--text --no-renames`: it shows the old and the new content of those files, deleted files included, so a removed check is visible too. `--no-renames` shows a renamed file as deleted and added, with its full content, instead of a content-free rename.
 
 ```bash
-git diff "refs/pr-review/$ARGUMENTS-base...refs/pr-review/$ARGUMENTS"
+# --no-renames: a file moved without edits shows its full content at the new path
+git diff --no-renames "refs/pr-review/$ARGUMENTS-base...refs/pr-review/$ARGUMENTS"
 # Binary-classified changes: numstat prints "-" for their line counts
 git diff --numstat "refs/pr-review/$ARGUMENTS-base...refs/pr-review/$ARGUMENTS" | grep $'^-\t-\t'
 # Only when that list is not empty
