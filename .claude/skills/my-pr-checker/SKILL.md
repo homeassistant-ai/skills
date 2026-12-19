@@ -16,7 +16,7 @@ If no PR number was given, ask the user for it before running anything. Below, `
 ```bash
 # PR overview
 gh pr view "$ARGUMENTS" --repo homeassistant-ai/skills \
-  --json title,body,state,isDraft,reviews,statusCheckRollup,headRefName,additions,deletions,changedFiles
+  --json title,body,state,isDraft,reviews,statusCheckRollup,headRefName,additions,deletions,files
 
 # CI checks
 gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills
@@ -111,7 +111,7 @@ for i in $(seq 1 40); do
   STATE=$(gh api repos/homeassistant-ai/skills/commits/$HEAD/check-runs \
     --jq '[.check_runs[] | select(.name == "CodeRabbit") | "\(.status) \(.conclusion) \(.output.title)"] | first // "missing"')
   case "$STATE" in completed*) break ;; esac
-  sleep 30
+  [ "$i" -lt 40 ] && sleep 30
 done
 case "$STATE" in
   "completed success"*) gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required --watch ;;

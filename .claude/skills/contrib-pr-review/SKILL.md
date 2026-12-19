@@ -85,13 +85,21 @@ With no linked issue: a typo or wording fix is fine. A new claim, new reference 
 This is the part the bots do not do well. Community PRs come from forks; this repo's pull ref serves the fork's head commit, so fetch it from there into a detached worktree in the scratchpad:
 
 ```bash
-git fetch https://github.com/homeassistant-ai/skills.git "+pull/$ARGUMENTS/head:refs/pr-review/$ARGUMENTS"
+git fetch https://github.com/homeassistant-ai/skills.git \
+  "+pull/$ARGUMENTS/head:refs/pr-review/$ARGUMENTS" "+main:refs/pr-review/$ARGUMENTS-base"
 # A PR can add an .lfsconfig that points LFS downloads at its own server.
 GIT_LFS_SKIP_SMUDGE=1 git worktree add --detach <scratchpad>/pr-$ARGUMENTS "refs/pr-review/$ARGUMENTS"
-gh pr diff $ARGUMENTS --repo homeassistant-ai/skills
+# The diff of the same commit the worktree holds
+git diff "refs/pr-review/$ARGUMENTS-base...refs/pr-review/$ARGUMENTS"
 ```
 
-Branch names and file paths come from the contributor and can hold shell syntax such as `$(...)`. Never put one into a shell command: read the files in the worktree with the file-reading tool. Run nothing from the worktree, and remove it and its ref when the review is done (`git worktree remove --force <scratchpad>/pr-$ARGUMENTS && git update-ref -d refs/pr-review/$ARGUMENTS`).
+The contributor can push while you review. Before posting, check that the PR head is still the commit you reviewed; if it moved, fetch again and review the new head:
+
+```bash
+[ "$(gh pr view $ARGUMENTS --repo homeassistant-ai/skills --json headRefOid --jq .headRefOid)" = "$(git rev-parse refs/pr-review/$ARGUMENTS)" ] && echo "head unchanged"
+```
+
+Branch names and file paths come from the contributor and can hold shell syntax such as `$(...)`. Never put one into a shell command: read the files in the worktree with the file-reading tool. Run nothing from the worktree, and remove it and its ref when the review is done (`git worktree remove --force <scratchpad>/pr-$ARGUMENTS && git update-ref -d refs/pr-review/$ARGUMENTS && git update-ref -d refs/pr-review/$ARGUMENTS-base`).
 
 Check each item. Every one is a blocking point if it fails:
 
