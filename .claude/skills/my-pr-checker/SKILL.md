@@ -118,13 +118,6 @@ Report to the user in chat: the checks' state, what was fixed (with commit SHAs)
 
 Each of these needs the user's approval for that exact action first:
 - **Rebase**: `gh pr checkout "$ARGUMENTS" --repo homeassistant-ai/skills && git fetch https://github.com/homeassistant-ai/skills.git main && git rebase FETCH_HEAD && git push --force-with-lease`
-- **Re-create PR**: save the title and body first, then close and create on the same branch:
-  ```bash
-  TITLE=$(gh pr view "$ARGUMENTS" --repo homeassistant-ai/skills --json title --jq .title)
-  gh pr view "$ARGUMENTS" --repo homeassistant-ai/skills --json body --jq .body > pr-body.md
-  gh pr close "$ARGUMENTS" --repo homeassistant-ai/skills
-  gh pr create --draft --repo homeassistant-ai/skills --title "$TITLE" --body-file pr-body.md
-  ```
 - **Delete a comment**: `gh api -X DELETE repos/homeassistant-ai/skills/issues/comments/<id>`
 - **Update title**: `gh pr edit "$ARGUMENTS" --repo homeassistant-ai/skills --title "<new title>"`
 
