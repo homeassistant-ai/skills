@@ -11,7 +11,7 @@ An **Agent Skill** is a portable Markdown knowledge pack that teaches AI coding 
 
 - **Authoring** — native triggers and conditions over templates, helper selection, automation modes, device control and button/remote patterns, scenes, blueprints
 - **Dashboards** — layout, views, cards, badges, custom cards
-- **Operations** — YAML-only integration management, backups and recovery, safe refactoring of existing config
+- **Operations** — YAML-only integration management, backups and recovery, safe refactoring of existing config, Matter commissioning
 - **AppDaemon** — when to use it over native HA, and how to structure apps
 
 Agents make a predictable set of mistakes with Home Assistant config — Jinja templates where a native trigger, condition, or helper exists, `device_id` where `entity_id` belongs, `mode: single` on a motion light, renames that silently break dashboards and scripts — and the anti-pattern table names each one with its fix. A typical entry:
@@ -111,6 +111,7 @@ The `home-assistant-best-practices` skill includes:
 | [`references/appdaemon.md`](skills/home-assistant-best-practices/references/appdaemon.md) | AppDaemon apps: when to use vs. native HA, app structure, actions, scheduling, error handling, safe refactoring impact |
 | [`references/blueprint-guide.md`](skills/home-assistant-best-practices/references/blueprint-guide.md) | Blueprint authoring: metadata & `source_url`, inputs & selectors, `target` vs `entity`, defaults, `!input` templating, versioning |
 | [`references/backups.md`](skills/home-assistant-best-practices/references/backups.md) | Full instance backups vs rolling one object back, when to offer a backup before an operation, what an archive contains, encryption keys, restore verification, backup deletion, why a git config repo does not replace a full backup |
+| [`references/matter.md`](skills/home-assistant-best-practices/references/matter.md) | Matter commissioning: Companion app vs adding from HA, `network_only` for BLE-only devices, server BLE and credential checks, the Matter Server app's `ble_proxy` option, Thread datasets and Wi-Fi credentials, client-side timeouts |
 
 ## Contributing
 
