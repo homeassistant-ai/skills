@@ -86,7 +86,8 @@ This is the part the bots do not do well. Community PRs come from forks; this re
 
 ```bash
 git fetch https://github.com/homeassistant-ai/skills.git "+pull/$ARGUMENTS/head:refs/pr-review/$ARGUMENTS"
-git worktree add --detach <scratchpad>/pr-$ARGUMENTS "refs/pr-review/$ARGUMENTS"
+# A PR can add an .lfsconfig that points LFS downloads at its own server.
+GIT_LFS_SKIP_SMUDGE=1 git worktree add --detach <scratchpad>/pr-$ARGUMENTS "refs/pr-review/$ARGUMENTS"
 gh pr diff $ARGUMENTS --repo homeassistant-ai/skills
 ```
 
