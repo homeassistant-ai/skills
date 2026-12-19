@@ -9,6 +9,8 @@ allowed-tools: Bash, Read, Edit, Write, Glob, Grep, WebFetch, WebSearch
 
 Review and resolve all outstanding issues on PR #$ARGUMENTS in `homeassistant-ai/skills`.
 
+If no PR number was given, ask the user for it before running anything. Below, `$ARGUMENTS` stands for that number.
+
 ## Step 1: Full PR Assessment
 
 ```bash
@@ -21,7 +23,7 @@ gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills
 
 # Inline review comments (--paginate: the endpoint pages at 30)
 gh api --paginate repos/homeassistant-ai/skills/pulls/"$ARGUMENTS"/comments \
-  --jq '.[] | {id, path, line, author: .user.login, association: .author_association, body}'
+  --jq '.[] | {id, reply_to: .in_reply_to_id, path, line, author: .user.login, association: .author_association, body}'
 
 # PR-level comments (CodeRabbit posts its walkthrough here)
 gh api --paginate repos/homeassistant-ai/skills/issues/"$ARGUMENTS"/comments \
@@ -115,8 +117,8 @@ Report to the user in chat: the checks' state, what was fixed (with commit SHAs)
 ## Special Operations
 
 Each of these needs the user's approval for that exact action first:
-- **Rebase**: `gh pr checkout "$ARGUMENTS" && git fetch origin main && git rebase origin/main && git push --force-with-lease`
-- **Re-create PR**: `gh pr close "$ARGUMENTS" --repo homeassistant-ai/skills`, then `gh pr create --draft` on the same branch
+- **Rebase**: `gh pr checkout "$ARGUMENTS" --repo homeassistant-ai/skills && git fetch https://github.com/homeassistant-ai/skills.git main && git rebase FETCH_HEAD && git push --force-with-lease`
+- **Re-create PR**: `gh pr close "$ARGUMENTS" --repo homeassistant-ai/skills`, then `gh pr create --draft --repo homeassistant-ai/skills` on the same branch
 - **Delete a comment**: `gh api -X DELETE repos/homeassistant-ai/skills/issues/comments/<id>`
 - **Update title**: `gh pr edit "$ARGUMENTS" --repo homeassistant-ai/skills --title "<new title>"`
 
