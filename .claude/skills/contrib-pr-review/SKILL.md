@@ -78,14 +78,22 @@ With no linked issue: a typo or wording fix is fine. A new claim, new reference 
 This is the part the bots do not do well. Community PRs come from forks; this repo's pull ref serves the fork's head commit, so fetch it from there into a detached worktree in the scratchpad. Fetch the PR's own base (`baseRefOid` from Step 0), not `main`: a PR that targets another branch would otherwise show that branch's changes as its own.
 
 ```bash
-BASE_SHA=$(gh pr view $ARGUMENTS --repo homeassistant-ai/skills --json baseRefOid --jq .baseRefOid)
+# The SHAs Step 0 printed: the security check in Step 1 covered HEAD_SHA.
+HEAD_SHA=<headRefOid from Step 0>
+BASE_SHA=<baseRefOid from Step 0>
 git fetch https://github.com/homeassistant-ai/skills.git \
   "+pull/$ARGUMENTS/head:refs/pr-review/$ARGUMENTS" "+$BASE_SHA:refs/pr-review/$ARGUMENTS-base"
-# A PR can add an .lfsconfig that points LFS downloads at its own server.
-GIT_LFS_SKIP_SMUDGE=1 git worktree add --detach <scratchpad>/pr-$ARGUMENTS "refs/pr-review/$ARGUMENTS"
-# The diff of the same commit the worktree holds
-git diff "refs/pr-review/$ARGUMENTS-base...refs/pr-review/$ARGUMENTS"
+if [ "$(git rev-parse refs/pr-review/$ARGUMENTS)" = "$HEAD_SHA" ]; then
+  # A PR can add an .lfsconfig that points LFS downloads at its own server.
+  GIT_LFS_SKIP_SMUDGE=1 git worktree add --detach <scratchpad>/pr-$ARGUMENTS "refs/pr-review/$ARGUMENTS"
+  # The diff of the same commit the worktree holds
+  git diff "refs/pr-review/$ARGUMENTS-base...refs/pr-review/$ARGUMENTS"
+else
+  echo "head moved since Step 0"
+fi
 ```
+
+If it prints that the head moved, the security check did not cover the fetched commit: delete both refs (Step 5) and start again from Step 0.
 
 Branch names and file paths come from the contributor and can hold shell syntax such as `$(...)`. Never put one into a shell command: read the files in the worktree with the file-reading tool. Run nothing from the worktree. Step 5 removes it.
 
@@ -112,13 +120,14 @@ Review format:
 
 Show the full draft (body and every inline comment) and ask: "Should I post this review to PR #$ARGUMENTS?" Post nothing until the user approves.
 
-The contributor can push while you review. Right before posting, check that the PR head is still the commit you reviewed:
+The contributor can push or change the target branch while you review. Right before posting, check that the PR's head and base are still the commits you reviewed:
 
 ```bash
-[ "$(gh pr view $ARGUMENTS --repo homeassistant-ai/skills --json headRefOid --jq .headRefOid)" = "$(git rev-parse refs/pr-review/$ARGUMENTS)" ] && echo "head unchanged"
+NOW=$(gh pr view $ARGUMENTS --repo homeassistant-ai/skills --json headRefOid,baseRefOid --jq '"\(.headRefOid) \(.baseRefOid)"')
+[ "$NOW" = "$(git rev-parse refs/pr-review/$ARGUMENTS) $(git rev-parse refs/pr-review/$ARGUMENTS-base)" ] && echo "head and base unchanged"
 ```
 
-If it moved, do not post. Remove the worktree and both refs (below) and start again from Step 0, because the new commits can change any path, workflows included.
+If either moved, do not post. Remove the worktree and both refs (below) and start again from Step 0, because the new commits can change any path, workflows included.
 
 When the review is posted or dropped, remove the worktree and both refs:
 

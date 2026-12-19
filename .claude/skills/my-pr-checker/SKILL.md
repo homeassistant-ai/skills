@@ -117,8 +117,13 @@ done
 case "$STATE" in
   *[Rr]ate\ limit*) echo "CodeRabbit is rate limited and did not review $HEAD: $STATE" ;;
   "completed success"*)
-    timeout 60m gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required --watch \
-      || gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required ;;
+    # gh pr checks exits 8 while a check is pending; stop waiting after 60 minutes.
+    for i in $(seq 1 120); do
+      gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required > /dev/null; RC=$?
+      [ "$RC" -ne 8 ] && break
+      [ "$i" -lt 120 ] && sleep 30
+    done
+    gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required ;;
   completed*) echo "CodeRabbit did not review $HEAD: $STATE" ;;
   *) echo "CodeRabbit has not reviewed $HEAD after 20 minutes" ;;
 esac
