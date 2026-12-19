@@ -81,19 +81,16 @@ If the scope changed, update the PR description. Keep the headings of `.github/p
 gh pr edit "$ARGUMENTS" --repo homeassistant-ai/skills --body-file <file>
 ```
 
-## Step 4: Reply and Resolve Each Thread
+## Step 4: Resolve Each Thread
 
-Both steps are needed. Replies are plain text: no emojis, no status labels.
+For each accepted finding: push the fix and resolve the thread, with no reply. Reply only to decline a finding, with the reason and its source, then resolve. Replies are plain text: no emojis, no status labels.
 
 ```bash
-# 1. Reply on the inline thread
-gh api repos/homeassistant-ai/skills/pulls/"$ARGUMENTS"/comments/<COMMENT_ID>/replies \
-  -f body="Fixed in <sha>: <what changed>."
-# or, when dismissed:
+# Only when declining: reply on the inline thread
 gh api repos/homeassistant-ai/skills/pulls/"$ARGUMENTS"/comments/<COMMENT_ID>/replies \
   -f body="Not changing this: <reason, with source>."
 
-# 2. Resolve the thread
+# Resolve the thread
 gh api graphql -f query='mutation($threadId: ID!) { resolveReviewThread(input: {threadId: $threadId}) { thread { id isResolved } } }' \
   -f threadId="<PRRT_...>"
 ```
@@ -117,13 +114,22 @@ done
 case "$STATE" in
   *[Rr]ate\ limit*) echo "CodeRabbit is rate limited and did not review $HEAD: $STATE" ;;
   "completed success"*)
-    # gh pr checks exits 8 while a check is pending; stop waiting after 60 minutes.
+    # Wait until no required check is pending, for at most 60 minutes.
     for i in $(seq 1 120); do
-      gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required > /dev/null; RC=$?
-      [ "$RC" -ne 8 ] && break
+      PENDING=$(gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required --json bucket \
+        --jq '[.[] | select(.bucket == "pending")] | length') || { echo "check query failed"; break; }
+      [ "$PENDING" = 0 ] && break
       [ "$i" -lt 120 ] && sleep 30
     done
-    gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required ;;
+    # The checks must belong to the commit CodeRabbit reviewed.
+    NOW=$(gh pr view "$ARGUMENTS" --repo homeassistant-ai/skills --json headRefOid --jq .headRefOid)
+    CHECKS=$(gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required)
+    AFTER=$(gh pr view "$ARGUMENTS" --repo homeassistant-ai/skills --json headRefOid --jq .headRefOid)
+    if [ "$NOW" = "$HEAD" ] && [ "$AFTER" = "$HEAD" ]; then
+      echo "$CHECKS"
+    else
+      echo "head moved from $HEAD during the wait: start the round again"
+    fi ;;
   completed*) echo "CodeRabbit did not review $HEAD: $STATE" ;;
   *) echo "CodeRabbit has not reviewed $HEAD after 20 minutes" ;;
 esac
