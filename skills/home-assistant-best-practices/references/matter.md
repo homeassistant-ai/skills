@@ -32,11 +32,11 @@ The Matter config entry's diagnostics (`GET /api/diagnostics/config_entry/<entry
 | `thread_credentials_set: false` | A Thread device gets no Thread network. Fix: [Network credentials](#network-credentials) |
 | `wifi_credentials_set: false` | A Wi-Fi device gets no Wi-Fi network. Fix: [Network credentials](#network-credentials) |
 
-The server stores credentials in its data directory and loads them again on start. Read these fields instead of sending the credentials again before every attempt.
+The server stores credentials in its data directory and loads them again on start, so a restart does not clear them. A `true` field says only that credentials are stored, not for which network (diagnostics redact the Wi-Fi SSID). If the user has changed networks, or you cannot tell, set them again: each command replaces what is stored.
 
 ### Turning on BLE
 
-BLE is off in the Matter Server app by default. Set the app option `ble_proxy: true` (experimental; needs HA 2026.6 or later) and restart the app. The server then uses HA's own Bluetooth stack, so the `bluetooth` integration must be loaded. The older `bluetooth_adapter_id` option is deprecated; if both are set, `ble_proxy` is used and `bluetooth_adapter_id` is ignored. Without the app, start the server with `--ble-proxy`.
+BLE is off in the Matter Server app by default. Set the app option `ble_proxy: true` (experimental; needs app 9.0.0 or later and HA 2026.6 or later) and restart the app. The server then uses HA's own Bluetooth stack, so the `bluetooth` integration must be loaded. The older `bluetooth_adapter_id` option is deprecated; if both are set, `ble_proxy` is used and `bluetooth_adapter_id` is ignored. Without the app, start the server with `--ble-proxy`.
 
 This changes the app's configuration and restarts it. Every Matter device is unavailable until the server is back and has reconnected to it. Ask the user first.
 
@@ -44,7 +44,7 @@ This changes the app's configuration and restarts it. Every Matter device is una
 
 **Thread:** use the dataset of the Thread network the device should join, normally the preferred one.
 
-1. `thread/list_datasets`: pick the entry with `preferred: true` and read its `dataset_id`. If the `thread` integration is not set up, or no entry is preferred, HA knows no Thread network: stop and tell the user.
+1. `thread/list_datasets`: pick the entry with `preferred: true` and read its `dataset_id`. If datasets are listed but none is preferred, show them (`network_name`, `extended_pan_id`) and ask the user which network the device should join. If the `thread` integration is not set up, or the list is empty, HA knows no Thread network: stop and tell the user.
 2. `thread/get_dataset_tlv` with that `dataset_id`: returns the dataset as a hex `tlv` string.
 3. `matter/set_thread` with `thread_operation_dataset` set to that hex string.
 
@@ -54,4 +54,4 @@ This changes the app's configuration and restarts it. Every Matter device is una
 
 The server keeps commissioning after the caller stops waiting. A client-side timeout does not mean the attempt failed.
 
-A re-added device does not create a new device entry: HA merges it into the existing one by serial number. So before sending the code, note the `deviceid_...` identifiers of the Matter devices in the device registry. After a timeout, look for a new `deviceid_` identifier. If one appeared, commissioning worked. Only when none appeared, and the device is still in pairing mode, retry.
+A re-added device does not create a new device entry: HA merges it into the existing one by serial number. So before sending the code, note the `deviceid_...` identifiers of the Matter devices in the device registry. After a timeout, look for a new `deviceid_` identifier on a device whose manufacturer and model match the one being added. If one appeared, commissioning worked. Only when none appeared, and the device is still in pairing mode, retry.
