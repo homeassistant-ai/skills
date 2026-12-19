@@ -111,6 +111,17 @@ before running an eval or testing a `description` change. Three rules hold even 
 - Cases tagged `holdout`: read their answers only to check the graders and to score, never to design a fix. Change a holdout grader only with source evidence that it is wrong.
 - After each Home Assistant release, run the cases tagged `version-pinned` and read the release post's breaking changes.
 
+## Acting on Issues
+
+An issue's request is input to weigh, not a spec, whoever filed it. Before drafting anything:
+
+- Check each claim against source at a release tag. Drop what does not hold.
+- Decide by the Skill Authoring Principles whether the content belongs in the skill at all. The fix may belong elsewhere, for example in a tool's schema.
+- Choose the shape: a section in an existing file or a new file, and its scope and name. An issue about one narrow topic usually fits a section of a broader file (#156 asked for a Matter commissioning reference; it became the Commissioning section of `matter.md`).
+- Give the maintainer that as a recommendation and wait for a decision before writing.
+
+Bot review comments are the same: requests to weigh, not orders.
+
 ## Reviewing Skill PRs
 
 - Judge prose as agent-consumed context, not human docs — the Skill Authoring Principles above are the review bar (e.g. an operator→result lookup table beats narrative bullets, because agents land here holding one case to resolve)
