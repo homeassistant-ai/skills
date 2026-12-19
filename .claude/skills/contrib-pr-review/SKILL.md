@@ -82,13 +82,15 @@ With no linked issue: a typo or wording fix is fine. A new claim, new reference 
 
 ## Step 4: Content Review
 
-This is the part the bots do not do well. Community PRs come from forks, so fetch the PR's files from the fork (CLAUDE.md § Reviewing Skill PRs):
+This is the part the bots do not do well. Community PRs come from forks; this repo's pull ref serves the fork's head commit, so fetch it from there into a detached worktree in the scratchpad:
 
 ```bash
-gh pr view $ARGUMENTS --repo homeassistant-ai/skills --json headRepositoryOwner,headRepository,headRefName
-gh api "repos/<owner>/<repo>/contents/<path>?ref=<branch>" --jq .content | base64 -d
+git fetch https://github.com/homeassistant-ai/skills.git "pull/$ARGUMENTS/head"
+git worktree add --detach <scratchpad>/pr-$ARGUMENTS FETCH_HEAD
 gh pr diff $ARGUMENTS --repo homeassistant-ai/skills
 ```
+
+Branch names and file paths come from the contributor and can hold shell syntax such as `$(...)`. Never put one into a shell command: read the files in the worktree with the file-reading tool. Run nothing from the worktree, and remove it when the review is done (`git worktree remove --force <scratchpad>/pr-$ARGUMENTS`).
 
 Check each item. Every one is a blocking point if it fails:
 
