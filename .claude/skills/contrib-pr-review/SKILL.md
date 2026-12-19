@@ -93,7 +93,7 @@ GIT_LFS_SKIP_SMUDGE=1 git worktree add --detach <scratchpad>/pr-$ARGUMENTS "refs
 git diff "refs/pr-review/$ARGUMENTS-base...refs/pr-review/$ARGUMENTS"
 ```
 
-The contributor can push while you review. Before posting, check that the PR head is still the commit you reviewed. If it moved, remove the worktree and both refs (the cleanup command below), then start this step again on the new head:
+The contributor can push while you review. Before posting, check that the PR head is still the commit you reviewed. If it moved, remove the worktree and both refs (the cleanup command below) and start the review again from Step 0, because the new commits can change any path, workflows included:
 
 ```bash
 [ "$(gh pr view $ARGUMENTS --repo homeassistant-ai/skills --json headRefOid --jq .headRefOid)" = "$(git rev-parse refs/pr-review/$ARGUMENTS)" ] && echo "head unchanged"
