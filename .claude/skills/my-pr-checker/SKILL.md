@@ -100,19 +100,33 @@ gh api graphql -f query='mutation($threadId: ID!) { resolveReviewThread(input: {
 
 Unresolved threads block merging even after approval.
 
-## Step 5: Wait and Re-check
+## Step 5: Wait for the Next Review
+
+This skill monitors the PR: a push starts a new round, not the end of the work. CodeRabbit reviews every push, usually within 5 to 10 minutes. After each push, wait for its review of the new head commit, then go back to Step 1.
 
 ```bash
-gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --watch
+HEAD=$(gh pr view "$ARGUMENTS" --repo homeassistant-ai/skills --json headRefOid --jq .headRefOid)
+# CodeRabbit's check run on the head commit completes when its review is posted.
+for i in $(seq 1 40); do
+  STATE=$(gh api repos/homeassistant-ai/skills/commits/$HEAD/check-runs \
+    --jq '[.check_runs[] | select(.name == "CodeRabbit") | .status] | first // "missing"')
+  [ "$STATE" = completed ] && break
+  sleep 30
+done
+gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required --watch
 ```
+
+Each review records the commit it covers (`commit_id` in `gh api repos/homeassistant-ai/skills/pulls/$ARGUMENTS/reviews`). If CodeRabbit has not reviewed the head after 20 minutes, report that and stop; it may be rate limited (it says so in its PR-level comment).
 
 Codex reviews a PR only when it opens or leaves draft, not after a push. To get a new Codex review after fixes, comment exactly `/review` on the PR. Each one counts against the hourly limit, so ask the user first.
 
-Repeat Steps 1 to 5 until all required checks are green, all threads are resolved and no new blocking comments are open.
+A question to the user pauses the loop. After the answer, make the change, push, and continue from this step.
+
+The loop ends when all required checks are green, all threads are resolved, and CodeRabbit has reviewed the head commit without opening a new thread. After 5 rounds, report what is still open instead of continuing.
 
 ## Step 6: Report
 
-Report to the user in chat: the checks' state, what was fixed (with commit SHAs), what was dismissed and why, and anything that needs their decision. Do not post a summary comment on the PR.
+When the loop ends, report to the user in chat: the checks' state, what was fixed (with commit SHAs), what was dismissed and why, and anything that needs their decision. Do not post a summary comment on the PR.
 
 ## Special Operations
 
