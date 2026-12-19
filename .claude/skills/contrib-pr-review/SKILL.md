@@ -27,7 +27,7 @@ If no PR number was given, ask the user for it before running anything. Below, `
 
 ```bash
 # PR metadata
-gh pr view $ARGUMENTS --repo homeassistant-ai/skills --json author,headRepository,headRepositoryOwner,headRefName,additions,deletions,files,commits,closingIssuesReferences,isDraft,reviews,url,title,body
+gh pr view $ARGUMENTS --repo homeassistant-ai/skills --json author,headRepository,headRepositoryOwner,headRefName,headRefOid,baseRefName,baseRefOid,additions,deletions,files,commits,closingIssuesReferences,isDraft,reviews,url,title,body
 
 # Contributor history in this repo
 AUTHOR=$(gh pr view $ARGUMENTS --repo homeassistant-ai/skills --json author --jq .author.login)
@@ -56,7 +56,7 @@ Look at these paths yourself, whatever the bots said. A change to any of them th
 
 Raise a security concern with the user as soon as you find it. Do not recommend approval until it is resolved. Mention security in the PR comment only when there is a problem.
 
-A first-time contributor's workflows wait for maintainer approval. If the required checks have not run, say so; the user approves them in the GitHub UI after the security check passes.
+A first-time contributor's workflows wait for maintainer approval. If the required checks have not run, say so; the user approves the held runs in the GitHub UI after the security check passes. The approval covers the current head, so first confirm that `headRefOid` still equals the commit the security check covered. If the contributor pushed since, repeat this step on the new head before suggesting the approval.
 
 ## Step 2: Size and Contributor
 
@@ -75,11 +75,12 @@ With no linked issue: a typo or wording fix is fine. A new claim, new reference 
 
 ## Step 4: Content Review
 
-This is the part the bots do not do well. Community PRs come from forks; this repo's pull ref serves the fork's head commit, so fetch it from there into a detached worktree in the scratchpad:
+This is the part the bots do not do well. Community PRs come from forks; this repo's pull ref serves the fork's head commit, so fetch it from there into a detached worktree in the scratchpad. Fetch the PR's own base (`baseRefOid` from Step 0), not `main`: a PR that targets another branch would otherwise show that branch's changes as its own.
 
 ```bash
+BASE_SHA=$(gh pr view $ARGUMENTS --repo homeassistant-ai/skills --json baseRefOid --jq .baseRefOid)
 git fetch https://github.com/homeassistant-ai/skills.git \
-  "+pull/$ARGUMENTS/head:refs/pr-review/$ARGUMENTS" "+main:refs/pr-review/$ARGUMENTS-base"
+  "+pull/$ARGUMENTS/head:refs/pr-review/$ARGUMENTS" "+$BASE_SHA:refs/pr-review/$ARGUMENTS-base"
 # A PR can add an .lfsconfig that points LFS downloads at its own server.
 GIT_LFS_SKIP_SMUDGE=1 git worktree add --detach <scratchpad>/pr-$ARGUMENTS "refs/pr-review/$ARGUMENTS"
 # The diff of the same commit the worktree holds

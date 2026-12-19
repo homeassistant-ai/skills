@@ -113,14 +113,18 @@ for i in $(seq 1 40); do
   case "$STATE" in completed*) break ;; esac
   [ "$i" -lt 40 ] && sleep 30
 done
+# A repo config can make a rate-limited push's CodeRabbit check pass, titled "Review rate limited".
 case "$STATE" in
-  "completed success"*) gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required --watch ;;
+  *[Rr]ate\ limit*) echo "CodeRabbit is rate limited and did not review $HEAD: $STATE" ;;
+  "completed success"*)
+    timeout 60m gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required --watch \
+      || gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required ;;
   completed*) echo "CodeRabbit did not review $HEAD: $STATE" ;;
   *) echo "CodeRabbit has not reviewed $HEAD after 20 minutes" ;;
 esac
 ```
 
-Each review records the commit it covers (`commit_id` in `gh api repos/homeassistant-ai/skills/pulls/$ARGUMENTS/reviews`). If it prints that CodeRabbit did not review the head, report that and stop. Its PR-level comment says why. When it is rate limited, its comment says when the limit resets; if the head still has no review after that, a PR comment `@coderabbitai review` requests one; ask the user before posting it. When it paused reviews after many commits ("Review paused"), a PR comment `@coderabbitai resume` turns them back on; ask the user before posting it.
+Each review records the commit it covers (`commit_id` in `gh api repos/homeassistant-ai/skills/pulls/$ARGUMENTS/reviews`). If the required checks are still pending after 60 minutes, the last command lists them: report them and stop. If it prints that CodeRabbit did not review the head, or that it is rate limited, report that and stop. Its PR-level comment says why. When it is rate limited, its comment says when the limit resets; if the head still has no review after that, a PR comment `@coderabbitai review` requests one; ask the user before posting it. When it paused reviews after many commits ("Review paused"), a PR comment `@coderabbitai resume` turns them back on; ask the user before posting it.
 
 Codex reviews a PR only when it opens or leaves draft, not after a push. To get a new Codex review after fixes, comment exactly `/review` on the PR. Each one counts against the hourly limit, so ask the user first.
 
