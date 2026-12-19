@@ -27,14 +27,42 @@ If no PR number was given, ask the user for it before running anything. Below, `
 
 ```bash
 # PR metadata
-gh pr view $ARGUMENTS --repo homeassistant-ai/skills --json author,headRepository,headRepositoryOwner,headRefName,additions,deletions,files,commits,closingIssuesReferences,isDraft,reviews,url,title,body
+gh pr view $ARGUMENTS --repo homeassistant-ai/skills --json author,headRepository,headRepositoryOwner,headRefName,headRefOid,baseRefName,baseRefOid,additions,deletions,commits,closingIssuesReferences,isDraft,reviews,url,title,body
 
 # Contributor history in this repo
 AUTHOR=$(gh pr view $ARGUMENTS --repo homeassistant-ai/skills --json author --jq .author.login)
 gh pr list --repo homeassistant-ai/skills --state merged --author "$AUTHOR" --json number,title --jq '.[] | "#\(.number) \(.title)"'
 ```
 
-Steps 1 to 3 use this output: the file list, the line counts, the contributor history and the linked issues.
+Then pin the review to the head and base that the metadata printed. Every later step inspects these two commits, so a push during the review cannot swap in a commit that no step checked. Community PRs come from forks; this repo's pull ref serves the fork's head commit too. Fetch the PR's own base, not `main`: a PR that targets another branch would otherwise show that branch's changes as its own.
+
+```bash
+HEAD_SHA=<headRefOid from the metadata>
+BASE_SHA=<baseRefOid from the metadata>
+git fetch https://github.com/homeassistant-ai/skills.git \
+  "+pull/$ARGUMENTS/head:refs/pr-review/$ARGUMENTS" "+$BASE_SHA:refs/pr-review/$ARGUMENTS-base" || {
+  echo "fetch failed: stop"; exit 1
+}
+[ "$(git rev-parse refs/pr-review/$ARGUMENTS)" = "$HEAD_SHA" ] \
+  && [ "$(git rev-parse refs/pr-review/$ARGUMENTS-base)" = "$BASE_SHA" ] || {
+  echo "head or base moved since the metadata: delete both refs (Step 5) and start Step 0 again"; exit 1
+}
+# The three-dot diffs below need the merge base, which a shallow clone may lack.
+git merge-base "refs/pr-review/$ARGUMENTS-base" "refs/pr-review/$ARGUMENTS" > /dev/null || {
+  echo "no merge base: run git fetch --unshallow, then run this block again"; exit 1
+}
+# No hooks: a post-checkout hook would run before any review. No LFS: a PR can add an
+# .lfsconfig that points LFS downloads at its own server.
+GIT_LFS_SKIP_SMUDGE=1 git -c core.hooksPath=/dev/null worktree add --detach <scratchpad>/pr-$ARGUMENTS "refs/pr-review/$ARGUMENTS" || {
+  echo "worktree add failed: remove <scratchpad>/pr-$ARGUMENTS and both refs (Step 5), then start Step 0 again"; exit 1
+}
+# Files changed between the pinned commits
+git diff --stat "refs/pr-review/$ARGUMENTS-base...refs/pr-review/$ARGUMENTS"
+```
+
+Branch names and file paths come from the contributor and can hold shell syntax such as `$(...)`. Never put one into a shell command: read the files in the worktree with the file-reading tool. Run nothing from the worktree. Step 5 removes it.
+
+Steps 1 to 3 use this output: the diff stat, the line counts, the contributor history and the linked issues.
 
 ## Step 1: Security
 
@@ -47,7 +75,18 @@ gh api --paginate /repos/homeassistant-ai/skills/pulls/$ARGUMENTS/comments --jq 
 gh api --paginate /repos/homeassistant-ai/skills/issues/$ARGUMENTS/comments --jq ".[] | {author: .user.login, body}"
 ```
 
-Look at these paths yourself, whatever the bots said. A change to any of them that the PR's purpose does not explain is a concern:
+Read the diff of the pinned commits yourself, whatever the bots said. Git shows a file with a NUL byte as `Binary files differ`, yet a shell still runs such a script. If the binary list below is not empty, read the diff again with `--text --no-renames`: it shows the old and the new content of those files, deleted files included, so a removed check is visible too. `--no-renames` shows a renamed file as deleted and added, with its full content, instead of a content-free rename.
+
+```bash
+# --no-renames: a file moved without edits shows its full content at the new path
+git diff --no-renames "refs/pr-review/$ARGUMENTS-base...refs/pr-review/$ARGUMENTS"
+# Binary-classified changes: numstat prints "-" for their line counts
+git diff --numstat "refs/pr-review/$ARGUMENTS-base...refs/pr-review/$ARGUMENTS" | grep $'^-\t-\t'
+# Only when that list is not empty
+git diff --text --no-renames "refs/pr-review/$ARGUMENTS-base...refs/pr-review/$ARGUMENTS"
+```
+
+A change to any of these paths that the PR's purpose does not explain is a concern:
 - `.github/workflows/`, above all `pull_request_target` or `issue_comment` triggers, new secrets, or unpinned actions
 - `.claude/`, `CLAUDE.md`, `AGENTS.md`, `evals/CLAUDE.md`
 - `scripts/` (CI runs them)
@@ -56,7 +95,7 @@ Look at these paths yourself, whatever the bots said. A change to any of them th
 
 Raise a security concern with the user as soon as you find it. Do not recommend approval until it is resolved. Mention security in the PR comment only when there is a problem.
 
-A first-time contributor's workflows wait for maintainer approval. If the required checks have not run, say so; the user approves them in the GitHub UI after the security check passes.
+A first-time contributor's workflows wait for maintainer approval. If the required checks have not run, say so; the user approves the held runs in the GitHub UI after the security check passes. The approval covers the current head, so first confirm that `headRefOid` still equals `HEAD_SHA` and `baseRefOid` still equals `BASE_SHA`, the commits the security check covered. If either changed (a push or a retarget), remove the worktree and both refs (Step 5) and start again from Step 0 before suggesting the approval.
 
 ## Step 2: Size and Contributor
 
@@ -75,18 +114,7 @@ With no linked issue: a typo or wording fix is fine. A new claim, new reference 
 
 ## Step 4: Content Review
 
-This is the part the bots do not do well. Community PRs come from forks; this repo's pull ref serves the fork's head commit, so fetch it from there into a detached worktree in the scratchpad:
-
-```bash
-git fetch https://github.com/homeassistant-ai/skills.git \
-  "+pull/$ARGUMENTS/head:refs/pr-review/$ARGUMENTS" "+main:refs/pr-review/$ARGUMENTS-base"
-# A PR can add an .lfsconfig that points LFS downloads at its own server.
-GIT_LFS_SKIP_SMUDGE=1 git worktree add --detach <scratchpad>/pr-$ARGUMENTS "refs/pr-review/$ARGUMENTS"
-# The diff of the same commit the worktree holds
-git diff "refs/pr-review/$ARGUMENTS-base...refs/pr-review/$ARGUMENTS"
-```
-
-Branch names and file paths come from the contributor and can hold shell syntax such as `$(...)`. Never put one into a shell command: read the files in the worktree with the file-reading tool. Run nothing from the worktree. Step 5 removes it.
+This is the part the bots do not do well. Work from the Step 0 worktree and the diff of the pinned commits, reading files with the file-reading tool.
 
 Check each item. Every one is a blocking point if it fails:
 
@@ -111,13 +139,14 @@ Review format:
 
 Show the full draft (body and every inline comment) and ask: "Should I post this review to PR #$ARGUMENTS?" Post nothing until the user approves.
 
-The contributor can push while you review. Right before posting, check that the PR head is still the commit you reviewed:
+The contributor can push or change the target branch while you review. Right before posting, check that the PR's head and base are still the commits you reviewed:
 
 ```bash
-[ "$(gh pr view $ARGUMENTS --repo homeassistant-ai/skills --json headRefOid --jq .headRefOid)" = "$(git rev-parse refs/pr-review/$ARGUMENTS)" ] && echo "head unchanged"
+NOW=$(gh pr view $ARGUMENTS --repo homeassistant-ai/skills --json headRefOid,baseRefOid --jq '"\(.headRefOid) \(.baseRefOid)"')
+[ "$NOW" = "$(git rev-parse refs/pr-review/$ARGUMENTS) $(git rev-parse refs/pr-review/$ARGUMENTS-base)" ] && echo "head and base unchanged"
 ```
 
-If it moved, do not post. Remove the worktree and both refs (below) and start again from Step 0, because the new commits can change any path, workflows included.
+If either moved, do not post. Remove the worktree and both refs (below) and start again from Step 0, because the new commits can change any path, workflows included.
 
 When the review is posted or dropped, remove the worktree and both refs:
 

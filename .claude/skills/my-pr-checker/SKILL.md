@@ -81,19 +81,16 @@ If the scope changed, update the PR description. Keep the headings of `.github/p
 gh pr edit "$ARGUMENTS" --repo homeassistant-ai/skills --body-file <file>
 ```
 
-## Step 4: Reply and Resolve Each Thread
+## Step 4: Resolve Each Thread
 
-Both steps are needed. Replies are plain text: no emojis, no status labels.
+For each accepted finding: push the fix and resolve the thread, with no reply. To decline a finding, reply with the reason and its source, then resolve. To ask the reviewer for clarification, reply and leave the thread open until they answer. No other replies. Replies are plain text: no emojis, no status labels.
 
 ```bash
-# 1. Reply on the inline thread
-gh api repos/homeassistant-ai/skills/pulls/"$ARGUMENTS"/comments/<COMMENT_ID>/replies \
-  -f body="Fixed in <sha>: <what changed>."
-# or, when dismissed:
+# Declining: reply on the inline thread
 gh api repos/homeassistant-ai/skills/pulls/"$ARGUMENTS"/comments/<COMMENT_ID>/replies \
   -f body="Not changing this: <reason, with source>."
 
-# 2. Resolve the thread
+# Resolve the thread
 gh api graphql -f query='mutation($threadId: ID!) { resolveReviewThread(input: {threadId: $threadId}) { thread { id isResolved } } }' \
   -f threadId="<PRRT_...>"
 ```
@@ -113,14 +110,43 @@ for i in $(seq 1 40); do
   case "$STATE" in completed*) break ;; esac
   [ "$i" -lt 40 ] && sleep 30
 done
+# A repo config can make a rate-limited push's CodeRabbit check pass, titled "Review rate limited".
 case "$STATE" in
-  "completed success"*) gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required --watch ;;
+  *[Rr]ate\ limit*) echo "CodeRabbit is rate limited and did not review $HEAD: $STATE" ;;
+  "completed success"*)
+    # Wait until no required check is pending, for at most 60 minutes. The checks must
+    # belong to the commit CodeRabbit reviewed, so a push during the wait ends it.
+    RESULT=timeout
+    for i in $(seq 1 120); do
+      NOW=$(gh pr view "$ARGUMENTS" --repo homeassistant-ai/skills --json headRefOid --jq .headRefOid) \
+        || { RESULT=error; break; }
+      [ "$NOW" = "$HEAD" ] || { RESULT=moved; break; }
+      PENDING=$(gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required --json bucket \
+        --jq '[.[] | select(.bucket == "pending")] | length') || { RESULT=error; break; }
+      [ "$PENDING" = 0 ] && { RESULT=done; break; }
+      [ "$i" -lt 120 ] && sleep 30
+    done
+    case "$RESULT" in
+      moved) echo "head moved from $HEAD during the wait: start the round again"; false ;;
+      error) echo "check query failed"; false ;;
+      *)
+        CHECKS=$(gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required); CHECKS_RC=$?
+        AFTER=$(gh pr view "$ARGUMENTS" --repo homeassistant-ai/skills --json headRefOid --jq .headRefOid)
+        if [ -z "$CHECKS" ] || [ -z "$AFTER" ]; then
+          echo "check query failed"; false
+        elif [ "$AFTER" != "$HEAD" ]; then
+          echo "head moved from $HEAD during the wait: start the round again"; false
+        else
+          echo "$CHECKS"
+          [ "$CHECKS_RC" -eq 0 ]   # the block fails when a required check failed or is pending
+        fi ;;
+    esac ;;
   completed*) echo "CodeRabbit did not review $HEAD: $STATE" ;;
   *) echo "CodeRabbit has not reviewed $HEAD after 20 minutes" ;;
 esac
 ```
 
-Each review records the commit it covers (`commit_id` in `gh api repos/homeassistant-ai/skills/pulls/$ARGUMENTS/reviews`). If it prints that CodeRabbit did not review the head, report that and stop. Its PR-level comment says why. When it is rate limited, its comment says when the limit resets; if the head still has no review after that, a PR comment `@coderabbitai review` requests one; ask the user before posting it. When it paused reviews after many commits ("Review paused"), a PR comment `@coderabbitai resume` turns them back on; ask the user before posting it.
+Each review records the commit it covers (`commit_id` in `gh api repos/homeassistant-ai/skills/pulls/$ARGUMENTS/reviews`). If the required checks are still pending after 60 minutes, the last command lists them: report them and stop. If it prints that CodeRabbit did not review the head, or that it is rate limited, report that and stop. Its PR-level comment says why. When it is rate limited, its comment says when the limit resets; if the head still has no review after that, a PR comment `@coderabbitai review` requests one; ask the user before posting it. When it paused reviews after many commits ("Review paused"), a PR comment `@coderabbitai resume` turns them back on; ask the user before posting it.
 
 Codex reviews a PR only when it opens or leaves draft, not after a push. To get a new Codex review after fixes, comment exactly `/review` on the PR. Each one counts against the hourly limit, so ask the user first.
 
