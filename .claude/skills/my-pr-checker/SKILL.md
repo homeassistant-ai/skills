@@ -83,10 +83,10 @@ gh pr edit "$ARGUMENTS" --repo homeassistant-ai/skills --body-file <file>
 
 ## Step 4: Resolve Each Thread
 
-For each accepted finding: push the fix and resolve the thread, with no reply. Reply only to decline a finding, with the reason and its source, then resolve. Replies are plain text: no emojis, no status labels.
+For each accepted finding: push the fix and resolve the thread, with no reply. To decline a finding, reply with the reason and its source, then resolve. To ask the reviewer for clarification, reply and leave the thread open until they answer. No other replies. Replies are plain text: no emojis, no status labels.
 
 ```bash
-# Only when declining: reply on the inline thread
+# Declining: reply on the inline thread
 gh api repos/homeassistant-ai/skills/pulls/"$ARGUMENTS"/comments/<COMMENT_ID>/replies \
   -f body="Not changing this: <reason, with source>."
 
@@ -123,12 +123,14 @@ case "$STATE" in
     done
     # The checks must belong to the commit CodeRabbit reviewed.
     NOW=$(gh pr view "$ARGUMENTS" --repo homeassistant-ai/skills --json headRefOid --jq .headRefOid)
-    CHECKS=$(gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required)
+    CHECKS=$(gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required); CHECKS_RC=$?
     AFTER=$(gh pr view "$ARGUMENTS" --repo homeassistant-ai/skills --json headRefOid --jq .headRefOid)
     if [ "$NOW" = "$HEAD" ] && [ "$AFTER" = "$HEAD" ]; then
       echo "$CHECKS"
+      [ "$CHECKS_RC" -eq 0 ]   # the block fails when a required check failed
     else
       echo "head moved from $HEAD during the wait: start the round again"
+      false
     fi ;;
   completed*) echo "CodeRabbit did not review $HEAD: $STATE" ;;
   *) echo "CodeRabbit has not reviewed $HEAD after 20 minutes" ;;
