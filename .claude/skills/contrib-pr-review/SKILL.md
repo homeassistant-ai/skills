@@ -52,6 +52,10 @@ git fetch https://github.com/homeassistant-ai/skills.git \
 GIT_LFS_SKIP_SMUDGE=1 git -c core.hooksPath=/dev/null worktree add --detach <scratchpad>/pr-$ARGUMENTS "refs/pr-review/$ARGUMENTS" || {
   echo "worktree add failed: remove <scratchpad>/pr-$ARGUMENTS and both refs (Step 5), then start Step 0 again"; exit 1
 }
+# The three-dot diffs below need the merge base, which a shallow clone may lack.
+git merge-base "refs/pr-review/$ARGUMENTS-base" "refs/pr-review/$ARGUMENTS" > /dev/null || {
+  echo "no merge base: run git fetch --unshallow, then run this block again"; exit 1
+}
 # Files changed between the pinned commits
 git diff --stat "refs/pr-review/$ARGUMENTS-base...refs/pr-review/$ARGUMENTS"
 ```

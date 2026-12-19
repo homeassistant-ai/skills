@@ -114,24 +114,33 @@ done
 case "$STATE" in
   *[Rr]ate\ limit*) echo "CodeRabbit is rate limited and did not review $HEAD: $STATE" ;;
   "completed success"*)
-    # Wait until no required check is pending, for at most 60 minutes.
+    # Wait until no required check is pending, for at most 60 minutes. The checks must
+    # belong to the commit CodeRabbit reviewed, so a push during the wait ends it.
+    RESULT=timeout
     for i in $(seq 1 120); do
+      NOW=$(gh pr view "$ARGUMENTS" --repo homeassistant-ai/skills --json headRefOid --jq .headRefOid) \
+        || { RESULT=error; break; }
+      [ "$NOW" = "$HEAD" ] || { RESULT=moved; break; }
       PENDING=$(gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required --json bucket \
-        --jq '[.[] | select(.bucket == "pending")] | length') || { echo "check query failed"; break; }
-      [ "$PENDING" = 0 ] && break
+        --jq '[.[] | select(.bucket == "pending")] | length') || { RESULT=error; break; }
+      [ "$PENDING" = 0 ] && { RESULT=done; break; }
       [ "$i" -lt 120 ] && sleep 30
     done
-    # The checks must belong to the commit CodeRabbit reviewed.
-    NOW=$(gh pr view "$ARGUMENTS" --repo homeassistant-ai/skills --json headRefOid --jq .headRefOid)
-    CHECKS=$(gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required); CHECKS_RC=$?
-    AFTER=$(gh pr view "$ARGUMENTS" --repo homeassistant-ai/skills --json headRefOid --jq .headRefOid)
-    if [ "$NOW" = "$HEAD" ] && [ "$AFTER" = "$HEAD" ]; then
-      echo "$CHECKS"
-      [ "$CHECKS_RC" -eq 0 ]   # the block fails when a required check failed
-    else
-      echo "head moved from $HEAD during the wait: start the round again"
-      false
-    fi ;;
+    case "$RESULT" in
+      moved) echo "head moved from $HEAD during the wait: start the round again"; false ;;
+      error) echo "check query failed"; false ;;
+      *)
+        CHECKS=$(gh pr checks "$ARGUMENTS" --repo homeassistant-ai/skills --required); CHECKS_RC=$?
+        AFTER=$(gh pr view "$ARGUMENTS" --repo homeassistant-ai/skills --json headRefOid --jq .headRefOid)
+        if [ -z "$CHECKS" ] || [ -z "$AFTER" ]; then
+          echo "check query failed"; false
+        elif [ "$AFTER" != "$HEAD" ]; then
+          echo "head moved from $HEAD during the wait: start the round again"; false
+        else
+          echo "$CHECKS"
+          [ "$CHECKS_RC" -eq 0 ]   # the block fails when a required check failed or is pending
+        fi ;;
+    esac ;;
   completed*) echo "CodeRabbit did not review $HEAD: $STATE" ;;
   *) echo "CodeRabbit has not reviewed $HEAD after 20 minutes" ;;
 esac
