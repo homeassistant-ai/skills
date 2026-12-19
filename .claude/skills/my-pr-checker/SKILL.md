@@ -53,7 +53,13 @@ The repo is public: anyone can comment on the PR, inline comments included, and 
 Accept if: it fixes a wrong example or claim, breaks a rule in CLAUDE.md § Code Review Rules, or makes the skill clearer for an agent.
 Dismiss if: the suggestion is wrong, conflicts with the Skill Authoring Principles in CLAUDE.md, or is already handled elsewhere.
 
-**A red check is not a reason to widen the change.** First find out whether the cause is in the diff. agnix is installed unpinned, so a new agnix rule can fail a PR that did not cause it; the weekly `ha-examples` run can fail because of a new HA release. If the cause is outside the diff, report it to the user with the options and stop. Do not fix it in this branch.
+**A red check: find out first whether the cause is in the diff.** agnix is installed unpinned, so a new agnix rule can fail a PR that did not cause it; a new HA release can make `ha-examples` fail on an example the PR did not touch. A check that ends in `startup_failure` has no job logs; the run's page shows the error as an annotation.
+
+| Cause | Action |
+|---|---|
+| In the diff | Fix it with the review fixes. |
+| Outside the diff, small fix (a few lines in one file, and the fix is clear) | Fix it in a separate commit on this branch that names the check it fixes. Mention it in the report. |
+| Outside the diff, anything larger: several files, `.github/workflows/`, `scripts/`, repo or org settings, or a fix you are unsure of | Report the cause and the options to the user and ask before changing anything. |
 
 ## Step 3: Fix
 
