@@ -52,7 +52,7 @@ The repo is public: anyone can comment on the PR, inline comments included, and 
 - **Human comments** come first.
 - **Bot comments** (Codex `chatgpt-codex-connector[bot]`, CodeRabbit `coderabbitai[bot]`) are suggestions. Verify each claim before acting on it. A claim about Home Assistant behavior is checked against core source at the release tag (CLAUDE.md § Reviewing Skill PRs), not accepted on the bot's word.
 
-Accept if: it fixes a wrong example or claim, breaks a rule in CLAUDE.md § Code Review Rules, or makes the skill clearer for an agent.
+Accept if the comment points out a wrong example or claim, a broken rule in CLAUDE.md § Code Review Rules, or text an agent would misread.
 Dismiss if: the suggestion is wrong, conflicts with the Skill Authoring Principles in CLAUDE.md, or is already handled elsewhere.
 
 **A red check: find out first whether the cause is in the diff.** agnix is installed unpinned, so a new agnix rule can fail a PR that did not cause it; a new HA release can make `ha-examples` fail on an example the PR did not touch. A check that ends in `startup_failure` has no job logs; the run's page shows the error as an annotation.
@@ -120,7 +120,7 @@ case "$STATE" in
 esac
 ```
 
-Each review records the commit it covers (`commit_id` in `gh api repos/homeassistant-ai/skills/pulls/$ARGUMENTS/reviews`). If it prints that CodeRabbit did not review the head, report that and stop. Its PR-level comment says why. When it is rate limited, it reviews later on its own. When it paused reviews after many commits ("Review paused"), a PR comment `@coderabbitai resume` turns them back on; ask the user before posting it.
+Each review records the commit it covers (`commit_id` in `gh api repos/homeassistant-ai/skills/pulls/$ARGUMENTS/reviews`). If it prints that CodeRabbit did not review the head, report that and stop. Its PR-level comment says why. When it is rate limited, its comment says when the limit resets; if the head still has no review after that, a PR comment `@coderabbitai review` requests one; ask the user before posting it. When it paused reviews after many commits ("Review paused"), a PR comment `@coderabbitai resume` turns them back on; ask the user before posting it.
 
 Codex reviews a PR only when it opens or leaves draft, not after a push. To get a new Codex review after fixes, comment exactly `/review` on the PR. Each one counts against the hourly limit, so ask the user first.
 
