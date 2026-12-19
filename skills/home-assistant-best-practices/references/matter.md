@@ -42,9 +42,9 @@ This changes the app's configuration and restarts it. Every Matter device is una
 
 ### Network credentials
 
-**Thread:** use the dataset of the Thread network the device should join, normally the preferred one.
+**Thread:** use the dataset of the Thread network the device should join: the one the user named, otherwise the preferred one.
 
-1. `thread/list_datasets`: pick the entry with `preferred: true` and read its `dataset_id`. If datasets are listed but none is preferred, show them (`network_name`, `extended_pan_id`) and ask the user which network the device should join. If the `thread` integration is not set up, or the list is empty, HA knows no Thread network: stop and tell the user.
+1. `thread/list_datasets`: pick the entry for the network the user named, otherwise the one with `preferred: true`, and read its `dataset_id`. If datasets are listed but none is preferred, show them (`network_name`, `extended_pan_id`) and ask the user which network the device should join. If the `thread` integration is not set up, or the list is empty, HA knows no Thread network: stop and tell the user.
 2. `thread/get_dataset_tlv` with that `dataset_id`: returns the dataset as a hex `tlv` string.
 3. `matter/set_thread` with `thread_operation_dataset` set to that hex string.
 
@@ -54,4 +54,4 @@ This changes the app's configuration and restarts it. Every Matter device is una
 
 The server keeps commissioning after the caller stops waiting. A client-side timeout does not mean the attempt failed.
 
-A re-added device does not create a new device entry: HA merges it into the existing one by serial number. So before sending the code, note the `deviceid_...` identifiers of the Matter devices in the device registry. After a timeout, look for a new `deviceid_` identifier on a device whose manufacturer and model match the one being added. If one appeared, commissioning worked. Only when none appeared, and the device is still in pairing mode, retry.
+A re-added device often keeps its old device entry: HA merges it by serial number when the device reports a usable one. Without one it gets a new entry. Either way it gets a new `deviceid_` identifier. So before sending the code, note the `deviceid_...` identifiers of the Matter devices in the device registry. After a timeout, look for a new `deviceid_` identifier on a device whose manufacturer and model match the one being added. If one appeared, commissioning worked. Only when none appeared, and the device is still in pairing mode, retry.
