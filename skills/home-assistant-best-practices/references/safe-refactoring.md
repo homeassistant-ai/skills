@@ -209,7 +209,8 @@ POST /api/config/config_entries/options/flow/<flow_id>
 
    For a `sensor` group, resubmit `type` and `ignore_non_numeric` with their current values.
    `type` is required, and leaving out `ignore_non_numeric` sets it to `false`: one
-   unavailable member then makes the whole group `unknown`.
+   unavailable member then makes the whole group `unknown`
+   (`unavailable` when every member is unavailable).
 
 > **Safe rule:** Always derive field presence from the step 1 `data_schema` response —
 > never hardcode fields. Submitting unknown fields may result in a validation error.

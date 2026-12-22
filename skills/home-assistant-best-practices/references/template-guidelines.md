@@ -337,7 +337,7 @@ The Kelvin options do not exist before 2026.12.
 
 | Entity | Deprecated | Use |
 |---|---|---|
-| `light` | `temperature` (mireds) | `temperature_kelvin`, with the template changed to render Kelvin (1,000,000 ÷ mireds) |
+| `light` | `temperature` (mireds) | `temperature_kelvin`, with the template changed to render Kelvin: `(1000000 / mireds) \| int`. Without `int`, 153 mireds gives 6535.9, above the default maximum of 6535 |
 | `light` | `min_mireds` / `max_mireds` | `max_kelvin` / `min_kelvin`, converted the same way. The bounds swap: the lowest mireds value is the highest Kelvin value. Replace both in one edit, because HA rejects a mix of mireds and Kelvin bounds |
 | `weather` | `condition_template`, `temperature_template` and every other `*_template` key | The same key without `_template`. Change every key of the entity in one edit: HA rejects a mix |
 | `sensor` | `device_class`, `state_class`, `last_reset` under `attributes:` | The option of the same name on the entity |

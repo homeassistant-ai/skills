@@ -319,8 +319,9 @@ When an automation declares both `trigger_variables:` and `variables:`, the two 
     start_time: "{{ now() - timedelta(hours=1) }}"
   response_variable: past
 - variables:
-    # Each entry has start, end (UTC, ISO 8601) and state
-    was_open: "{{ past.history.get('binary_sensor.front_door', []) | selectattr('state', 'eq', 'on') | list | count > 0 }}"
+    # Each entry has start, end (UTC, ISO 8601) and state.
+    # false means no open state was recorded, also when the entity has no history at all
+    open_recorded: "{{ past.history.get('binary_sensor.front_door', []) | selectattr('state', 'eq', 'on') | list | count > 0 }}"
 ```
 
 ---

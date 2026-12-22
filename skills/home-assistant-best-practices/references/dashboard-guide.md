@@ -261,7 +261,7 @@ Quick controls available on tile, area, humidifier, and thermostat cards.
 | Climate | `climate-hvac-modes`, `climate-fan-modes`, `climate-preset-modes`, `climate-swing-modes`, `climate-swing-horizontal-modes`, `target-temperature`, `target-humidity` (humidifier entities, and climate entities that support it since 2026.9) |
 | Light | `light-brightness`, `light-color-temp`, `light-color` (2026.11+; `controls`: `hue`, `saturation` or `hue_saturation`), `light-color-favorites`, `light-effect` (`effects:` filter list) |
 | Cover/Valve | `cover-open-close`, `cover-position`, `cover-position-favorite`, `cover-tilt`, `cover-tilt-position`, `cover-tilt-favorite`, `valve-open-close`, `valve-position`, `valve-position-favorite` |
-| Timer | `timer-actions` (2026.10+; `actions`: `start`, `pause`, `cancel`, `finish`), `timer-presets` (2026.10+; `style`: `"buttons"`/`"dropdown"`; shows nothing until presets are added in the timer's more-info dialog) |
+| Timer | `timer-actions` (2026.10+; `actions`: a list of `start`, `pause`, `cancel`, `finish`, such as `actions: [start, pause]`), `timer-presets` (2026.10+; `style`: `"buttons"`/`"dropdown"`; shows nothing until presets are added in the timer's more-info dialog) |
 | Fan | `fan-speed` (`style`: `"buttons"`/`"slider"`, 2026.12+), `fan-preset-modes`, `fan-direction`, `fan-oscillate` |
 | Media | `media-player-playback` (configurable `controls`), `media-player-volume-slider`, `media-player-volume-buttons`, `media-player-source`, `media-player-sound-mode` |
 | Weather | `temperature-forecast`, `precipitation-forecast` |

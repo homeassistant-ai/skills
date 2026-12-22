@@ -849,7 +849,8 @@ Sensor groups accept members from `sensor`, `number`, and `input_number`.
 
 **One bad member makes a new sensor group `unknown` (2026.12+).** In a sensor group created in
 the UI on 2026.12 or later, one member that is `unavailable`, `unknown` or not a number makes
-the whole group `unknown`. To calculate from the remaining members, set `ignore_non_numeric:
+the whole group `unknown`. When every member is unavailable or missing, the group is
+`unavailable`. To calculate from the remaining members, set `ignore_non_numeric:
 true` in the group's options flow after creating it. UI groups created before 2026.12 without
 the option ignored such members, and the upgrade sets it to `true` for them.
 
@@ -1211,7 +1212,7 @@ sets the entry up, which is why the YAML platform shape shows the key at the top
 - No `state` field. `target_temperature` without `set_temperature` fails validation
 - **YAML-only:** a dual setpoint (`target_temperature_high` and `target_temperature_low`, set together), `target_temperature_step`, `precision`, and fan, preset and swing modes and humidity
 
-**template → light** color temperature: use `temperature_kelvin` (2026.12+). The older `temperature`, in mireds, is no longer offered for new helpers and stops working in 2027.6. When replacing it, convert the template too: Kelvin = 1,000,000 ÷ mireds. `level`, `hs` and `temperature_kelvin` each need their action (`set_level`, `set_hs`, `set_temperature`). For the YAML keys see [template-guidelines](template-guidelines.md#template-options-deprecated-in-202612)
+**template → light** color temperature: use `temperature_kelvin` (2026.12+). The older `temperature`, in mireds, is no longer offered for new helpers and stops working in 2027.6. When replacing it, convert the template too: `{{ (1000000 / mireds) | int }}`. Without `int`, 153 mireds gives 6535.9, which HA rejects as above the default maximum of 6535. `level`, `hs` and `temperature_kelvin` each need their action (`set_level`, `set_hs`, `set_temperature`). For the YAML keys see [template-guidelines](template-guidelines.md#template-options-deprecated-in-202612)
 
 **template → device_tracker** (the native replacement for the legacy `device_tracker.see` action)
 - Required: `name`, and **either** `in_zones` (a list of zone entity_ids the device is considered in) **or** both `latitude` and `longitude` (templates)
