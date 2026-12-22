@@ -168,3 +168,17 @@ jobs:
           git add -- "${files[@]}" .claude-plugin/plugin.json .claude-plugin/marketplace.json
           git commit -m "chore: auto-bump skill versions [skip ci]"
           git push
+
+      # Runs last so that a failure here cannot block the version bump.
+      - name: Publish release
+        if: steps.bump.outputs.any_bumped == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          tag="v$(jq -r .version .claude-plugin/plugin.json)"
+          notes="${RUNNER_TEMP}/release-notes.md"
+          # HEAD is the bump commit; HEAD~1 is the last commit of the push.
+          git log --reverse --format='- %s' "${BEFORE_SHA}..HEAD~1" -- skills/ > "$notes"
+          gh release create "$tag" --target "$(git rev-parse HEAD)" --title "$tag" --notes-file "$notes"
