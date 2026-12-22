@@ -34,8 +34,8 @@ Several helper integrations — most prominently **`template`**, **`group`**, an
 
 | Helper | Sub-types (pick one first) |
 |--------|---------------------------|
-| `template` | `sensor`, `binary_sensor`, `button`, `switch`, `light`, `cover`, `fan`, `lock`, `select`, `number`, `image`, `vacuum`, `weather`, `alarm_control_panel`, `event`, `update`, `device_tracker`, `climate` (2026.10+) |
-| `group` | `binary_sensor`, `button`, `cover`, `event`, `fan`, `light`, `lock`, `media_player`, `notify`, `sensor`, `switch`, `valve` |
+| `template` | `sensor`, `binary_sensor`, `button`, `switch`, `light`, `cover`, `fan`, `lock`, `select`, `number`, `image`, `vacuum`, `weather`, `alarm_control_panel`, `event`, `update`, `device_tracker`, `climate` (2026.10+), `media_player` and `water_heater` (2026.11+) |
+| `group` | `binary_sensor`, `button`, `calendar` (2026.11+), `cover`, `event`, `fan`, `light`, `lock`, `media_player`, `notify`, `sensor`, `switch`, `valve` |
 | `random` | `sensor`, `binary_sensor` |
 
 Advance the menu by submitting `{"next_step_id": "<sub-type>"}` to the first step; the resulting form's fields become available in the next step. The chosen sub-type is then written into the stored config entry as `template_type` / `group_type` etc. by the integration's validator — those are storage keys, not inputs the caller submits.
@@ -725,6 +725,7 @@ restore: true            # default false
 - Can be started with custom duration: `timer.start` with `duration: "00:30:00"`
 - `restore: true` continues timer after restart
 - Can be controlled from dashboard
+- Timers set by voice are not `timer.*` entities. Since 2026.12, ESPHome voice satellites keep them in a `timer_list.*` entity, with its own actions (`timer_list.create_timer`, ...) and triggers (`timer_list.timer_finished`, ...)
 
 **Common uses:**
 - Laundry/dryer reminders
@@ -820,8 +821,8 @@ use a `sun` condition in the automation instead of a helper.
 **Use for:** Combining entities for collective state and control.
 
 **Menu-based** — submit `{"next_step_id": "<sub-type>"}` first (sub-types: `binary_sensor`,
-`button`, `cover`, `event`, `fan`, `light`, `lock`, `media_player`, `notify`, `sensor`,
-`switch`, `valve`), then the fields for that sub-type. The stored config entry carries
+`button`, `calendar` (2026.11+), `cover`, `event`, `fan`, `light`, `lock`, `media_player`,
+`notify`, `sensor`, `switch`, `valve`), then the fields for that sub-type. The stored config entry carries
 `group_type` as a storage key — not an input you submit.
 
 ```yaml
@@ -841,10 +842,17 @@ all: false               # required, default false — ON if ANY member is on
 | Sub-type | Additional fields |
 |---|---|
 | `binary_sensor`, `light`, `switch` | `all` (false = ON if any member is on; true = ON only if all are) |
-| `sensor` | `type` (required: `last`, `first_available`, `max`, `mean`, `median`, `min`, `product`, `range`, `stdev`, `sum`). `ignore_non_numeric` is **options-flow only** — not accepted at creation |
-| `button`, `cover`, `event`, `fan`, `lock`, `media_player`, `notify`, `valve` | none — `all` is **not** accepted |
+| `sensor` | `type` (required: `last`, `first_available`, `max`, `mean`, `median`, `min`, `product`, `range`, `stdev`, `sum`). `ignore_non_numeric` (default `false`) is **options-flow only** — not accepted at creation |
+| `button`, `calendar`, `cover`, `event`, `fan`, `lock`, `media_player`, `notify`, `valve` | none — `all` is **not** accepted |
 
 Sensor groups accept members from `sensor`, `number`, and `input_number`.
+
+**One bad member makes a new sensor group `unknown` (2026.12+).** In a sensor group created in
+the UI on 2026.12 or later, one member that is `unavailable`, `unknown` or not a number makes
+the whole group `unknown`. When every member is unavailable or missing, the group is
+`unavailable`. To calculate from the remaining members, set `ignore_non_numeric:
+true` in the group's options flow after creating it. UI groups created before 2026.12 without
+the option ignored such members, and the upgrade sets it to `true` for them.
 
 **Key behaviors:**
 - Groups inherit the domain of their members
@@ -1203,6 +1211,8 @@ sets the entry up, which is why the YAML platform shape shows the key at the top
 - Optional: `hvac_mode`, `hvac_action`, `current_temperature`, `target_temperature` (templates), `set_temperature` (actions), `temperature_unit`, `device_id`; `availability`, `min_temperature` and `max_temperature` inside `additional_options`
 - No `state` field. `target_temperature` without `set_temperature` fails validation
 - **YAML-only:** a dual setpoint (`target_temperature_high` and `target_temperature_low`, set together), `target_temperature_step`, `precision`, and fan, preset and swing modes and humidity
+
+**template → light** color temperature: use `temperature_kelvin` (2026.12+). The older `temperature`, in mireds, is no longer offered for new helpers and stops working in 2027.6. When replacing it, convert the template too: `{{ (1000000 / mireds) | int }}`. Without `int`, 153 mireds gives 6535.9, which HA rejects as above the default maximum of 6535. `level`, `hs` and `temperature_kelvin` each need their action (`set_level`, `set_hs`, `set_temperature`). For the YAML keys see [template-guidelines](template-guidelines.md#template-options-deprecated-in-202612)
 
 **template → device_tracker** (the native replacement for the legacy `device_tracker.see` action)
 - Required: `name`, and **either** `in_zones` (a list of zone entity_ids the device is considered in) **or** both `latitude` and `longitude` (templates)

@@ -259,12 +259,13 @@ Quick controls available on tile, area, humidifier, and thermostat cards.
 | Domain | Feature types |
 |--------|--------------|
 | Climate | `climate-hvac-modes`, `climate-fan-modes`, `climate-preset-modes`, `climate-swing-modes`, `climate-swing-horizontal-modes`, `target-temperature`, `target-humidity` (humidifier entities, and climate entities that support it since 2026.9) |
-| Light | `light-brightness`, `light-color-temp`, `light-color-favorites`, `light-effect` (`effects:` filter list) |
+| Light | `light-brightness`, `light-color-temp`, `light-color` (2026.11+; `controls`: `hue`, `saturation` or `hue_saturation`), `light-color-favorites`, `light-effect` (`effects:` filter list) |
 | Cover/Valve | `cover-open-close`, `cover-position`, `cover-position-favorite`, `cover-tilt`, `cover-tilt-position`, `cover-tilt-favorite`, `valve-open-close`, `valve-position`, `valve-position-favorite` |
-| Fan | `fan-speed`, `fan-preset-modes`, `fan-direction`, `fan-oscillate` |
+| Timer | `timer-actions` (2026.10+; `actions`: a list of `start`, `pause`, `cancel`, `finish`, such as `actions: [start, pause]`), `timer-presets` (2026.10+; `style`: `"buttons"`/`"dropdown"`; shows nothing until presets are added in the timer's more-info dialog) |
+| Fan | `fan-speed` (`style`: `"buttons"`/`"slider"`, 2026.12+), `fan-preset-modes`, `fan-direction`, `fan-oscillate` |
 | Media | `media-player-playback` (configurable `controls`), `media-player-volume-slider`, `media-player-volume-buttons`, `media-player-source`, `media-player-sound-mode` |
 | Weather | `temperature-forecast`, `precipitation-forecast` |
-| Generic display | `trend-graph` (history sparkline; `hours_to_show`), `bar-gauge` (`min`/`max`) |
+| Generic display | `trend-graph` (history sparkline; `hours_to_show`), `bar-gauge` (`min`/`max`; since 2026.12 `severity`, a map such as `{green: 0, yellow: 50, red: 80}`, or `segments`, a list of `{from, color}`) |
 | Generic control | `toggle`, `button` (run an action), `numeric-input` (`style`: `"buttons"`/`"slider"`), `select-options`, `counter-actions`, `date-set` |
 | Area card | `area-controls` |
 | Domain-specific | `alarm-modes`, `lock-commands`, `lock-open-door`, `vacuum-commands`, `vacuum-fan-speed` (`fan_speeds:` filter list), `lawn-mower-commands`, `humidifier-modes`, `humidifier-toggle`, `update-actions`, `water-heater-operation-modes` |
