@@ -295,7 +295,9 @@ no `attributes:` field. This example uses both.
   templates, as above, or one template that renders a whole map. You cannot set an attribute
   the entity already owns, such as `brightness` on a template light or `latitude` on a template
   device_tracker: most platforms reject the config, the rest drop it at runtime with a logged
-  error.
+  error. Exception: until 2027.6, `sensor`, `binary_sensor`, `event` and `vacuum` still accept
+  some of their own attributes in the map form (see
+  [Template options deprecated in 2026.12](#template-options-deprecated-in-202612)).
 - `conditions:` can sit on a single entity, gating that entity's update after the block's
   triggers fire. The older block-level `conditions:` gates every entity in the block. Put both
   on a trigger block only: HA refuses a per-entity `conditions:` when the block has no trigger.
@@ -327,6 +329,34 @@ template:
 **Do not** reach for it to average or sum entities — that is a `min_max` helper, not a
 template, whether or not a trigger is involved. See
 [helper-selection #numeric-aggregation](helper-selection.md#numeric-aggregation).
+
+### Template options deprecated in 2026.12
+
+These `template:` YAML options raise a repair issue since 2026.12 and stop working in 2027.6.
+The Kelvin options do not exist before 2026.12.
+
+| Entity | Deprecated | Use |
+|---|---|---|
+| `light` | `temperature` (mireds) | `temperature_kelvin`, with the template changed to render Kelvin (1,000,000 ÷ mireds) |
+| `light` | `min_mireds` / `max_mireds` | `max_kelvin` / `min_kelvin`, converted the same way. The bounds swap: the lowest mireds value is the highest Kelvin value. Replace both in one edit, because HA rejects a mix of mireds and Kelvin bounds |
+| `weather` | `condition_template`, `temperature_template` and every other `*_template` key | The same key without `_template`. Change every key of the entity in one edit: HA rejects a mix |
+| `sensor` | `device_class`, `state_class`, `last_reset` under `attributes:` | The option of the same name on the entity |
+| `binary_sensor` | `device_class` under `attributes:` | `device_class` on the entity |
+| `event` | `device_class`, `event_type`, `event_types` under `attributes:` | The option of the same name on the entity |
+| `vacuum` | `fan_speed`, `fan_speed_list` under `attributes:` | `fan_speed`, `fan_speeds` on the entity |
+
+On the entity, `device_class`, `state_class` and `fan_speeds` take fixed values, not templates.
+`last_reset` needs `state_class: total`. `fan_speed` must render a value listed in `fan_speeds`.
+
+Some options without their matching action are deprecated on the same schedule:
+
+| Entity | Option | Needs |
+|---|---|---|
+| `light` | `level`, `hs`, `rgb`, `rgbw`, `rgbww`, `xy` | `set_<option>` |
+| `light` | `temperature_kelvin` | `set_temperature` |
+| `cover` | `tilt` | `set_cover_tilt_position` |
+| `fan` | Any of `preset_mode`, `preset_modes`, `set_preset_mode` | Both `preset_modes` and `set_preset_mode` |
+| `vacuum` | Any of `fan_speed`, `fan_speeds`, `set_fan_speed` | Both `fan_speeds` and `set_fan_speed` |
 
 ### YAML Block Structure Conventions (HA 2024.10+)
 

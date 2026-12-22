@@ -26,7 +26,7 @@ Answer three questions before touching anything:
 
 1. **What changes?** Entity ID, automation structure, sensor type, or trigger semantics.
 2. **What sibling entities share the same device?** Query the device to list every entity it owns (battery sensor, update entity, diagnostic button). Plan changes for all siblings together.
-   - List the device's entities: `POST /api/template` with `{"template": "{{ device_entities(device_id('sensor.x')) }}"}`, or `config/entity_registry/list` over WebSocket (it takes no filter and returns every entry; keep the ones whose `device_id` matches), or inspect Settings > Devices. `GET /api/states/<entity_id>` returns one entity's state with no device field.
+   - List the device's entities: `POST /api/template` with `{"template": "{{ device_entities(device_id('sensor.x')) }}"}`, or `config/entity_registry/list` over WebSocket (it takes no filter and returns every entry; keep the ones whose `device_id` matches), or inspect Settings > Devices. A device can have child devices with entities of their own (→ see [Entity Renames](#entity-renames)). `GET /api/states/<entity_id>` returns one entity's state with no device field.
 3. **Rename one entity or all device entities?** Devices bundle 2-6 entities. Renaming the primary but leaving siblings with the old naming scheme creates inconsistency.
 
 ### Step 2: Search ALL consumers
@@ -79,6 +79,15 @@ HA devices bundle multiple entities. A smart plug might expose `switch.*`, `sens
 > single device query can return only *part* of a physical device's entities — a bulb
 > reachable over both Matter and its vendor integration appears twice. Search by the shared
 > name or identifier, not by one device entry, before concluding you have found every sibling.
+
+> **Child devices (2026.11+).** Many integrations give each part of a multi-part device (outlet,
+> channel, port, endpoint) its own child device: Tuya, Z-Wave, MQTT and ESPHome since 2026.11,
+> ZHA, Matter, Shelly, HomeKit Device and UniFi Network since 2026.12, and others. Check
+> `parent_device_id` instead of relying on the integration name. `device_entities()` returns
+> only the entities of the one device you pass, never those of its parent or children. List the
+> devices with `config/device_registry/list` over WebSocket: a child has `parent_device_id` set
+> to its parent's `id`. Query the parent and every child. A `target` with the parent's
+> `device_id` does include the children's entities.
 
 Example — renaming a smart plug's entities from manufacturer defaults to room-based names:
 
@@ -197,6 +206,10 @@ POST /api/config/config_entries/options/flow/<flow_id>
 POST /api/config/config_entries/options/flow/<flow_id>
 {"entities": ["new.entity_id_1", "new.entity_id_2"], "hide_members": <suggested_value>, "all": <suggested_value>}
 ```
+
+   For a `sensor` group, resubmit `type` and `ignore_non_numeric` with their current values.
+   `type` is required, and leaving out `ignore_non_numeric` sets it to `false`: one
+   unavailable member then makes the whole group `unknown`.
 
 > **Safe rule:** Always derive field presence from the step 1 `data_schema` response —
 > never hardcode fields. Submitting unknown fields may result in a validation error.

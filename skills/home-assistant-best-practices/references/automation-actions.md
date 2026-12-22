@@ -310,6 +310,19 @@ When an automation declares both `trigger_variables:` and `variables:`, the two 
     message: "High today: {{ forecast['weather.home'].forecast[0].temperature }}°"
 ```
 
+**Past states: `recorder.get_history` (2026.12+).** Returns the recorded states of up to 100 entities, without attributes. More than 1,000 changes for one entity in the window is an error, unless `allow_truncation: true`, which drops the newest ones and lists the affected entities under `truncated`. An entity with no recorded states is missing from `history`. For a time total or count over a period use the `history_stats` helper instead, and for means or sums use `recorder.get_statistics`. Both `recorder` actions are admin-only (see [Admin-only actions](#admin-only-actions-in-user-started-scripts)).
+
+```yaml
+- action: recorder.get_history
+  data:
+    entity_id: binary_sensor.front_door
+    start_time: "{{ now() - timedelta(hours=1) }}"
+  response_variable: past
+- variables:
+    # Each entry has start, end (UTC, ISO 8601) and state
+    was_open: "{{ past.history.get('binary_sensor.front_door', []) | selectattr('state', 'eq', 'on') | list | count > 0 }}"
+```
+
 ---
 
 ## Repeat Actions
