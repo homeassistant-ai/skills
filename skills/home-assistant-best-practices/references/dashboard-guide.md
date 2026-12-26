@@ -460,7 +460,7 @@ class HouseCard extends HTMLElement {
         this._card = card;
       })
       .catch((err) => {
-        this._loading = undefined; // retry when the card is next attached
+        this._loading = undefined; // retry a failed download when the card is next attached
         this.textContent = `Card failed to load: ${err.message}`;
       });
   }
@@ -472,7 +472,7 @@ customElements.define("house-card", HouseCard);
 
 `house-card-impl.js` is an ordinary card file: it defines the `house-card-impl` element with `setConfig` and `set hass`, but is not added as a resource. Bundle its libraries into the file or import them by URL; a bare `import "three"` fails in the browser.
 
-The `?v=` on the resource URL does not apply to the imported file, which has its own 31-day cache. When the heavy file changes, bump the version in the `import()` URL, then bump the resource URL so clients fetch the changed loader.
+The `?v=` on the resource URL does not apply to the imported file, which has its own 31-day cache. When the heavy file changes, bump the version in the `import()` URL, then bump the resource URL so clients fetch the changed loader. Do the same after fixing a heavy file that threw an error while loading, then reload the page: the browser keeps that error for the old URL, so re-attaching the card does not help.
 
 ### Storing Card Data
 
@@ -623,7 +623,7 @@ Custom cards predating sections views (early 2024) that haven't updated since ar
 | `config_not_found` ("No config found.") reading the default dashboard | The path is right; there is no config to return. Causes: the default dashboard was never saved, a YAML dashboard at `lovelace` is missing its file, or HA is in recovery mode. Do not retry with `"lovelace"`. Ask the user before saving a config. |
 | Entity not found | Use full entity ID: `light.living_room` not `living_room` |
 | Features not working | Match feature type to entity domain (e.g., `light-brightness` only works on `light.*`) |
-| Custom card not loading | Check resource type is `module` and verify URL is accessible. If every `/local/` URL returns 404, `www/` did not exist at startup: restart HA, see [Hosting](#hosting) |
+| Custom card not loading | Check resource type is `module` and verify URL is accessible. On a 404, check the file name and path first. If a file that does exist in `www/` also returns 404, `www/` did not exist at startup: restart HA, see [Hosting](#hosting) |
 | Section title ignored/flagged | Section `title` is deprecated — use a `heading` card as the section's first card |
 | Cards sized with `layout_options` | Deprecated — use `grid_options` (`columns`/`rows`) |
 | Map card markers show entity-name initials instead of values | `label_mode` is a **per-entity** option, not card-level: `"entities": [{"entity": "sensor.x", "label_mode": "state"}]` |
