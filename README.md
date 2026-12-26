@@ -9,7 +9,7 @@ An **Agent Skill** is a portable Markdown knowledge pack that teaches AI coding 
 
 **[home-assistant-best-practices](skills/home-assistant-best-practices/)** — a decision workflow and anti-pattern table in `SKILL.md`, backed by reference files the agent loads on demand. It covers:
 
-- **Authoring** — native triggers and conditions over templates, helper selection, automation modes, device control and button/remote patterns, scenes, blueprints
+- **Authoring** — native triggers and conditions over templates, helper selection, automation modes, device control and button/remote patterns, scenes, blueprints, verifying a saved automation
 - **Dashboards** — layout, views, cards, badges, custom cards
 - **Operations** — YAML-only integration management, backups and recovery, safe refactoring of existing config, Matter commissioning
 - **AppDaemon** — when to use it over native HA, and how to structure apps
@@ -98,7 +98,7 @@ The `home-assistant-best-practices` skill includes:
 | [`SKILL.md`](skills/home-assistant-best-practices/SKILL.md) | Decision workflow, anti-pattern table, and pointers to the reference files below |
 | [`references/safe-refactoring.md`](skills/home-assistant-best-practices/references/safe-refactoring.md) | Safe workflow for renaming entities and their display names, replacing helpers, restructuring automations, removing unavailable entities; display-name override, config-entry, and storage-dashboard blind spots |
 | [`references/triggers-and-conditions.md`](skills/home-assistant-best-practices/references/triggers-and-conditions.md) | Purpose-specific and native triggers/conditions, `for:` durations, trigger IDs |
-| [`references/automation-actions.md`](skills/home-assistant-best-practices/references/automation-actions.md) | Waits, variables, automation modes, control flow (choose, repeat, parallel), error handling (`continue_on_error`, admin-only actions), disabling automations, measuring elapsed time via `last_triggered`, Mobile App `notify` action vs entity, trace retention |
+| [`references/automation-actions.md`](skills/home-assistant-best-practices/references/automation-actions.md) | Waits, variables, automation modes, control flow (choose, repeat, parallel), error handling (`continue_on_error`, admin-only actions), disabling automations, measuring elapsed time via `last_triggered`, Mobile App `notify` action vs entity, trace retention, verifying a saved automation (checking the effect and trace; `automation.trigger` skips conditions by default) |
 | [`references/helper-selection.md`](skills/home-assistant-best-practices/references/helper-selection.md) | Built-in helpers vs template sensors (with decision matrix) |
 | [`references/template-guidelines.md`](skills/home-assistant-best-practices/references/template-guidelines.md) | When to use templates, when to avoid them, template sensor best practices, reusable `custom_templates` macros, `template:` options deprecated in 2026.12 |
 | [`references/yaml-only-integrations.md`](skills/home-assistant-best-practices/references/yaml-only-integrations.md) | YAML-only integration types, post-edit actions (reload vs restart) |

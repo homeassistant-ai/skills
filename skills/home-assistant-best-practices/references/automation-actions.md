@@ -17,6 +17,7 @@ This document covers the `actions:` block of automations and scripts, plus `mode
 12. [Measuring Elapsed Time Across Automations](#measuring-elapsed-time-across-automations)
 13. [Notify: Entity vs Action Namespace](#notify-entity-vs-action-namespace)
 14. [Trace Retention](#trace-retention)
+15. [Verifying an Automation](#verifying-an-automation)
 
 ---
 
@@ -640,3 +641,33 @@ trace:
 
 "Did not trigger" traces (a trigger noticed a change but did not start the automation) are kept
 separately and never replace the traces of real runs.
+
+---
+
+## Verifying an Automation
+
+Saving config checks syntax and schema, not whether the trigger fires or the condition passes. After writing an automation, close the loop:
+
+1. **Read back the automation entity.** An automation the schema rejects loads as `unavailable`; a successful save or reload only says HA accepted the config.
+2. **Exercise the real trigger** — change the watched state or wait for the event. If no real trigger was tested, say so instead of reporting the automation as verified.
+3. **Check the effect, not the call.** Read the state of the entities the actions target, and open the automation's trace (**Settings → Automations → open the automation → Traces**; retained per [Trace Retention](#trace-retention)).
+
+### `automation.trigger` skips conditions by default
+
+`automation.trigger` passes `skip_condition: true` unless told otherwise, and supplies `trigger: {platform: null}`. Conditions are not evaluated, and `trigger.id`, `trigger.entity_id`, `trigger.from_state` and `trigger.to_state` are absent — templates reading them render empty or error. A passing manual run therefore proves the actions only.
+
+```yaml
+# WRONG — tests the actions only: conditions and trigger data are skipped
+- action: automation.trigger
+  target:
+    entity_id: automation.porch_light
+
+# RIGHT — evaluates conditions too, but trigger is still {platform: null}
+- action: automation.trigger
+  target:
+    entity_id: automation.porch_light
+  data:
+    skip_condition: false
+```
+
+To test a condition that reads `trigger.*`, use the real trigger.
