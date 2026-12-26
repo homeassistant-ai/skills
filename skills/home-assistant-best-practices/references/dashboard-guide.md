@@ -376,7 +376,7 @@ Cards, sections, and badges all accept `visibility` (a list of conditions, impli
 
 ## Custom Cards
 
-Use custom JavaScript cards when built-in cards don't support your visualization.
+**Look for an existing solution before writing a card.** Check the built-in cards, then community cards and integrations in HACS / Marketplace, then Apps (named add-ons before 2026.2). Tell the user what you found, and write a custom JavaScript card only if none of it fits: the user has to maintain it.
 
 ### Minimal Custom Card
 
@@ -409,7 +409,10 @@ For isolated styling, use Shadow DOM (`this.attachShadow({ mode: "open" })`) and
 
 ### Hosting
 
-Use the HA dashboard resource API to convert inline code to a hosted URL, then register as a dashboard resource. Size limit: ~24KB source code.
+A dashboard resource is only a `url` and a type; HA has no API that hosts the code for you.
+
+- **File (default):** save it in `<config>/www/`, which HA serves as `/local/`. HA registers `/local/` at startup and only if `www/` exists, so after creating the folder, restart HA once or every `/local/` URL returns 404. Later files need no restart. The folder existing now does not prove it existed at startup: request a `/local/` file to check. Files there are served without login, so put no tokens or private data in them.
+- **Inline, for small code when you cannot write files:** use `data:text/javascript;base64,<encoded code>` as the resource `url`, with type `module`. Without the `text/javascript` type the browser refuses the module. The full code is sent with the resource list on every page load.
 
 ### Custom Card Workflow
 
@@ -430,6 +433,50 @@ Use the HA dashboard resource API to convert inline code to a hosted URL, then r
 - HACS and the Marketplace register a card's resource on install and version its URL in storage mode: HACS (2026.10 and older) as `?hacstag=<installed version>`, the Marketplace (2026.11 and later) as `?v=<repository id>-<version>`. A card installed through either is re-fetched on update. Do not add its resource again through the resource API; that creates a duplicate. With YAML-mode resources neither can update the URL, so that version string is yours to bump.
 - A resource registered by hand needs the same: bump a version query string on the resource `url`, `/local/quick-status-card.js?v=2.0.0`. Only a changed URL forces every client to re-fetch, so renaming the element tag does not help; the cached module still registers the old tag name.
 - A client already holding a stale copy needs a client-side fix: hard refresh, clear site data for the HA origin, or **Settings** > **Reset frontend cache** in the Companion app.
+
+### Loading a Heavy Card on Demand
+
+The first dashboard opened after a page load loads every registered resource, including the ones its views do not use. For a card with a large library (3D, charting), register only a small loader file and `import()` the heavy file when the card first appears:
+
+```javascript
+// /local/house-card.js?v=1.0.0: the registered resource
+class HouseCard extends HTMLElement {
+  setConfig(config) {
+    if (!config.entity) throw new Error("Please define an entity");
+    this._config = config;
+    this._card?.setConfig(config);
+  }
+  set hass(hass) {
+    this._hass = hass;
+    if (this._card) this._card.hass = hass;
+  }
+  connectedCallback() {
+    this._loading ??= import("/local/house-card-impl.js?v=1.0.0") // not registered
+      .then(() => {
+        const card = document.createElement("house-card-impl");
+        card.setConfig(this._config);
+        if (this._hass) card.hass = this._hass;
+        this.replaceChildren(card);
+        this._card = card;
+      })
+      .catch((err) => {
+        this._loading = undefined; // retry when the card is next attached
+        this.textContent = `Card failed to load: ${err.message}`;
+      });
+  }
+  getCardSize() { return 6; }
+  getGridOptions() { return { columns: 12, rows: 6 }; } // reserves space while loading
+}
+customElements.define("house-card", HouseCard);
+```
+
+`house-card-impl.js` is an ordinary card file: it defines the `house-card-impl` element with `setConfig` and `set hass`, but is not added as a resource. Bundle its libraries into the file or import them by URL; a bare `import "three"` fails in the browser.
+
+The `?v=` on the resource URL does not apply to the imported file, which has its own 31-day cache. When the heavy file changes, bump the version in the `import()` URL, then bump the resource URL so clients fetch the changed loader.
+
+### Storing Card Data
+
+Keep data in HA entities, so scripts and automations can use it too. Do not store JSON in an `input_text`: it holds at most 255 characters (`max` defaults to 100), and a longer value is dropped with only a log warning. Use one entity per value instead: a `counter` for a score, an `input_boolean` for a flag, a Local to-do list for a checklist (its state is only the count of open items; read the items with `todo/item/subscribe` over WebSocket).
 
 ---
 
@@ -477,9 +524,9 @@ Since 2026.11 the built-in Marketplace replaces HACS. It is under **Settings** >
 | Use case | Solution |
 |----------|----------|
 | Popular community card | HACS / Marketplace — search and install via its API |
-| Small custom styling | Inline CSS — register via HA dashboard resource API |
-| One-off custom card | Inline module — register via HA dashboard resource API |
-| Large/complex card | HACS / Marketplace or filesystem (`/config/www/`) |
+| Small custom styling | Theme or card-mod, see [CSS Styling](#css-styling) |
+| One-off custom card | File in `<config>/www/` registered as a resource; inline only if you cannot write files, see [Hosting](#hosting) |
+| Large/complex card | HACS / Marketplace, or a file in `<config>/www/` [loaded on demand](#loading-a-heavy-card-on-demand) |
 
 ### Finding and Installing Cards
 
@@ -576,8 +623,7 @@ Custom cards predating sections views (early 2024) that haven't updated since ar
 | `config_not_found` ("No config found.") reading the default dashboard | The path is right; there is no config to return. Causes: the default dashboard was never saved, a YAML dashboard at `lovelace` is missing its file, or HA is in recovery mode. Do not retry with `"lovelace"`. Ask the user before saving a config. |
 | Entity not found | Use full entity ID: `light.living_room` not `living_room` |
 | Features not working | Match feature type to entity domain (e.g., `light-brightness` only works on `light.*`) |
-| Custom card not loading | Check resource type is `module` and verify URL is accessible |
-| Card too large for inline | Use HACS / Marketplace or filesystem instead |
+| Custom card not loading | Check resource type is `module` and verify URL is accessible. If every `/local/` URL returns 404, `www/` did not exist at startup: restart HA, see [Hosting](#hosting) |
 | Section title ignored/flagged | Section `title` is deprecated — use a `heading` card as the section's first card |
 | Cards sized with `layout_options` | Deprecated — use `grid_options` (`columns`/`rows`) |
 | Map card markers show entity-name initials instead of values | `label_mode` is a **per-entity** option, not card-level: `"entities": [{"entity": "sensor.x", "label_mode": "state"}]` |
