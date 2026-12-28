@@ -2,6 +2,8 @@
 name: my-pr-checker
 description: Review-comment follow-up on a PR you opened in this repo; it fixes code, commits and pushes. Use when your PR has unresolved review threads or new comments from Codex, CodeRabbit or a maintainer. Triggers on "check my PR", "address the review comments", "check the comments on my PR", "/my-pr-checker <number>". Not for a CI failure alone, and not for PRs opened by other contributors (use contrib-pr-review).
 argument-hint: "<pr-number>"
+metadata:
+  internal: true
 allowed-tools: Bash, Read, Edit, Write, Glob, Grep, WebFetch, WebSearch
 ---
 

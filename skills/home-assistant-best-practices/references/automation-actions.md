@@ -221,7 +221,7 @@ Some actions refuse a non-admin caller — since 2026.9 these include `update.in
 | An admin (UI, dashboard button, their long-lived token) | Runs |
 | A non-admin user (dashboard button, their long-lived token) | Fails with `Unauthorized` |
 
-`continue_on_error: true` does not fix the non-admin row: it swallows `Unauthorized` like any other runtime error, so the script carries on without the update installed. To let non-admins start it on purpose, have the button call `automation.trigger` on an automation that runs the action (a helper change that triggers the automation also works) — this deliberately grants every user who can press the button that admin-only action.
+`continue_on_error: true` does not fix the non-admin row: it swallows `Unauthorized` like any other runtime error, so the script carries on without the update installed. By default, have an admin start the script. An automation can run the action for non-admins (the button calls `automation.trigger` on it, or changes a helper that triggers it), but this grants the admin-only action to every user who can control that automation or helper, with or without the button. By default that is every non-admin user, except those in the read-only group. Tell the user that and get their OK before you set it up.
 
 ---
 
