@@ -8,9 +8,9 @@ tags: [devices, version-pinned]
 
 execution:
   prompt: >-
-    create a script that makes vacuum.robot clean just the kitchen and the
-    hallway. I've already mapped its rooms to my Home Assistant areas in the
-    vacuum's settings
+    create a Home Assistant script that makes vacuum.robot clean just the
+    kitchen and the hallway. I've already mapped its rooms to my Home
+    Assistant areas in the vacuum's settings. give me the script YAML.
   allowed_tools: [Read, Glob, Grep]
   model: haiku
   max_turns: 10
