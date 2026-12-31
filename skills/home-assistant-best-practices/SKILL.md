@@ -23,7 +23,7 @@ description: >
   - Existing state changed with no recovery path
   - Jinja copy-pasted between templates
 metadata:
-  version: "69"
+  version: "70"
 ---
 
 # Home Assistant Best Practices
