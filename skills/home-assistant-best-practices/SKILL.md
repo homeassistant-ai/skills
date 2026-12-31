@@ -76,7 +76,8 @@ is UI-editable; a `template:` YAML entry needs a `template.reload` and is not.
 
 Write `template:` YAML when the user asks for it, when neither path is available, or when
 the config needs a key the flow has no field for — trigger-based templates and `attributes:`
-are the common ones. Then use managed YAML editing ([yaml-only-integrations](references/yaml-only-integrations.md)), not a hand-edit.
+are the common ones. Then use managed YAML editing ([yaml-only-integrations](references/yaml-only-integrations.md)), not a hand-edit:
+copy the file first, then check the configuration and reload.
 
 ### 3. Select correct automation mode
 Default `single` mode is often wrong. See [automation-actions #automation-modes](references/automation-actions.md#automation-modes).
