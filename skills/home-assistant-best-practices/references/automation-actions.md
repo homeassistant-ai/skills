@@ -653,15 +653,22 @@ entity moves its id further, but the rule does not depend on it.
 
 ## Trace Retention
 
-Home Assistant keeps the last 5 traces of each automation; a YAML automation without an `id` keeps
-none. Every run uses one, including a run that stops at a condition or takes no `choose` branch, so a
+Before 2027.1, Home Assistant keeps the last 5 traces of each automation, whatever their outcome. On
+every version, a YAML automation without an `id` keeps none. Every run uses one, including a run that stops at a condition or takes no `choose` branch, so a
 frequent trigger pushes out the run you need to debug: a `time_pattern` with `minutes: "/5"` replaces
 all five within 25 minutes.
 
-Since 2027.1 the limit applies per outcome: 5 runs that finished, 5 that ended in an error, 5 that
-were aborted, and 5 that did not run (a condition was false, or the automation mode blocked the
-run). A failed run is no longer pushed out by successful ones. A run that takes no `choose` branch
-still counts as finished, so it can push out a finished run you need.
+Since 2027.1 the limit applies to each outcome separately, so successful runs no longer push out a
+failed one:
+
+- **Finished:** includes a run ended by a plain `stop:` and a run that took no `choose` branch
+- **Error**
+- **Aborted:** a condition step inside `actions` was false, `stop:` with `error: true`, or a wait
+  timed out with `continue_on_timeout: false`
+- **Did not run:** the automation's own `conditions` were false, or its mode blocked the run
+
+Runs in progress and cancelled runs (for example, replaced in `mode: restart`) are kept separately.
+A frequent trigger still pushes out older runs with the same outcome.
 
 If the poll only backs up a state change that a trigger could miss, replace it with change-driven
 triggers (`homeassistant` `start`, a state trigger with only `to:`). Raise the limit only if the

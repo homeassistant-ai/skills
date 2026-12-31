@@ -170,7 +170,11 @@ views: []
 }
 ```
 
-**The two text lines (2027.1+):** `primary` and `secondary` each take a string, `false` (hides the line) or a list of parts. They replace `name`, `state_content` and `hide_state`, which are deprecated but still work. Before 2027.1 only the old options exist.
+**The two text lines (2027.1+):** `primary` and `secondary` replace `name`, `state_content` and `hide_state`, which are deprecated but still work. Before 2027.1 only the old options exist, so use those if the version is unknown. Each line takes one of:
+
+- Literal text. `"secondary": "last_changed"` prints those words, unlike `state_content`
+- `false`: hides the line
+- A list of parts: `{"type": "state"}` (optionally with `"state": "last_changed"` or `"last_updated"`), `{"type": "attribute", "attribute": "..."}`, `{"type": "name", "name": "entity"}` (or `"device"`), `{"type": "text", "text": "..."}`
 
 ```json
 {
@@ -235,7 +239,7 @@ The only built-in card that renders Jinja2 templates — the go-to for computed/
 
 The card re-renders when an entity used in the template changes. `entity_id` is accepted but ignored; to track another entity, read it in the template: `{% set _ = states('sensor.x') %}`. `text_only: true` strips the card chrome for inline labels.
 
-A fenced code block with the language `mermaid` renders as a diagram (2027.1+). Templates inside it work, so a diagram can show live states.
+A fenced code block with the language `mermaid` renders as a diagram (2027.1+). Templates inside it work, so a diagram can show live states. They render first, so avoid Mermaid's `{{text}}` hexagon shape.
 
 ### Shortcut Card
 
@@ -315,6 +319,7 @@ Badges appear at the top of a view. The simple form is a list of entity IDs, but
 ```
 
 - `type: entity` options: `show_name`, `show_state`, `show_icon`, `show_entity_picture`, `state_content` (`state`/`last_changed`/`last_updated`/an attribute), and per-badge `visibility`.
+- Since 2027.1, `label` (small text) and `content` (main text) replace `name`, `show_name`, `show_state` and `state_content`. They take the same values as the tile card's `primary` and `secondary`. Entity badges on a heading card have `content` only. The old options are deprecated but still work.
 - **`color` accepts a color token or hex only — not a Jinja template.**
 
 A **`type: shortcut`** badge (2026.5) is the badge-row counterpart of the shortcut card — a labelled action chip:
