@@ -17,7 +17,7 @@ A scene is a **saved snapshot of target entity states, applied atomically** — 
 
 ```yaml
 # One scene object, as submitted to the config API (no `scene:` file wrapper)
-name: Romantic            # required; `id:` optional but recommended (stable unique id)
+name: Romantic            # required; leave out `id:`, it comes from the API URL
 icon: "mdi:flower-tulip"  # optional
 entities:
   light.tv_back_light: "on"          # simple form: entity_id → state string
@@ -68,7 +68,7 @@ Capture live states into a transient scene, then restore them later — the cano
     entity_id: scene.before_alert
 ```
 
-`scene.create` requires at least one of `snapshot_entities` / `entities` (they combine). The created scene is temporary and lost on a config/scene reload.
+`scene.create` requires at least one of `snapshot_entities` / `entities` (they combine, but an entity may be in only one of them). The created scene is temporary and lost on a config/scene reload.
 
 ## Apply States Without Storing (scene.apply)
 
