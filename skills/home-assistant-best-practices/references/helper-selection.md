@@ -831,7 +831,7 @@ before_sun: sunrise       # before_offset works like after_offset
 
 The flow takes an offset only on a sun event. For a fixed time, change the time itself.
 
-**The two shapes use different key names — this trips up copy-paste.** The YAML platform takes
+**The two shapes use different key names, so copying between them fails.** The YAML platform takes
 the time or sun event directly in `after` / `before`:
 
 ```yaml
