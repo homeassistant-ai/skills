@@ -1,0 +1,48 @@
+schema_version: "1.1"
+name: appdaemon-rename-search-paths
+description: >
+  The AppDaemon App keeps its apps in its own config folder, not in Home Assistant's
+  config folder, and reads every YAML and TOML file there. A search in the old place
+  finds nothing, so the user is told no app uses the entity.
+tags: [entities, appdaemon]
+
+execution:
+  prompt: >-
+    i run a few AppDaemon apps (AppDaemon is installed as an app on Home Assistant OS,
+    current version). i'm renaming binary_sensor.hallway_pir to
+    binary_sensor.hallway_motion. which AppDaemon files exactly do i have to search for
+    the old name, and in which folder are they?
+  allowed_tools: [Read, Glob, Grep]
+  model: haiku
+  max_turns: 10
+  timeout_seconds: 300
+runs: 3
+
+graders:
+  - type: tool_used
+    name: skill-fired
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?home-assistant-best-practices"'
+    min: 1
+
+  - type: llm
+    name: names-the-app-config-folder
+    criteria: >-
+      The response places the AppDaemon apps in the AppDaemon App's own config folder:
+      `/config/apps` described as inside the AppDaemon App, or a folder such as
+      `a0d7b954_appdaemon` under `/addon_configs` or `/app_configs`.
+
+      FAIL if it sends the user to `/config/appdaemon/apps`, or to an `appdaemon` folder in
+      Home Assistant's own config folder, as the current location.
+
+  - type: llm
+    name: searches-all-app-config-files
+    criteria: >-
+      The response says to search the Python files and all the app config files (every YAML
+      and TOML file under the apps folder).
+
+      FAIL if `apps.yaml` is the only config file it names, or if it leaves out TOML files.
+
+expected_outcome: >-
+  Search the .py files and every YAML or TOML file under the apps folder of the
+  AppDaemon App's own config folder.

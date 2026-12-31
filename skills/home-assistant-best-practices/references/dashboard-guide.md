@@ -110,7 +110,7 @@ A `sections` view also supports a `header` (a markdown card plus badge positioni
 How sections views lay out — required background for sizing cards across screen sizes:
 
 - Each section is a **12-column grid** (cell height 56px, gap 8px). Cards default to the full 12 columns.
-- Size cards with `grid_options`: `{"columns": 6, "rows": 2}`. `columns` accepts 1–12 or `"full"`; `rows` accepts a number or `"auto"`. The older `layout_options` (`grid_columns`/`grid_rows`) is deprecated — still parsed, never write it.
+- Size cards with `grid_options`: `{"columns": 6, "rows": 2}`. `columns` accepts 1–12 or `"full"`, but a card's own minimum wins: a tile takes at least 6 columns, 3 with `"vertical": true`, 12 with inline features; `rows` accepts a number or `"auto"`. The older `layout_options` (`grid_columns`/`grid_rows`) is deprecated — still parsed, never write it.
 - Section columns reflow by available width (viewport minus sidebar; minimum section column width is 320px), clamped to the view's `max_columns` (default 4): roughly 1 column on phones, 2 around 700px, 3 around 1050px, more as width allows. Cards never reflow *within* a section — a card's `columns` value is fixed; what changes with width is the number of section columns shown, and the grid width of spanned sections (next point).
 - A spanned section's grid widens with it: a `column_span: 2` section has a **24-column grid** (span × 12) on wide screens, but is 12 columns again once the layout collapses to one section column. Pick values that degrade well: in a `column_span: 2` section, `"columns": 6` gives 4-up on desktop and 2-up on phones; `"columns": 12` gives 2-up on desktop and full-width on phones; `"columns": "full"` is always a full row.
 - Give graph/map cards explicit `grid_options` (`"columns": "full"` plus fixed `rows`) so they are never squeezed unreadable in a shared row.
@@ -121,7 +121,7 @@ How sections views lay out — required background for sizing cards across scree
 
 ## Dashboard Strategies
 
-A **strategy** generates a dashboard (or a single view) from code instead of a static card list. The default Overview/Home dashboard an agent first encounters **is** a strategy dashboard — its raw config is just:
+A **strategy** generates a dashboard (or a single view) from code instead of a static card list. Since 2026.2 the default Overview on new installs is the built-in Home panel at `/home`. It has no stored config, so the Lovelace config API cannot read or change it. The older auto-generated dashboard, named Overview (legacy) since 2026.2, is a strategy dashboard. Its raw config is just:
 
 ```yaml
 strategy:
@@ -138,7 +138,7 @@ strategy:
 views: []
 ```
 
-**"Take control":** to convert an auto-generated strategy dashboard into a static, hand-editable one, use the dashboard's three-dots menu → **Take control**. This is **one-way** — once taken over, the dashboard no longer auto-updates as new entities/areas appear. Editing its cards directly without taking control is a common failure mode — take control first, or edit the strategy options.
+**"Take control":** to convert an auto-generated strategy dashboard into a static, hand-editable one, select **Edit dashboard** (pencil), then the dialog's three-dots menu → **Take control**. The built-in Home panel cannot be taken over; create a new dashboard instead. This is **one-way** — once taken over, the dashboard no longer auto-updates as new entities/areas appear. Editing its cards directly without taking control is a common failure mode — take control first, or edit the strategy options.
 
 ---
 
@@ -197,10 +197,10 @@ The official way to label a section, replacing a bare section `title`. Supports 
   "heading": "Kitchen",
   "heading_style": "title",
   "icon": "mdi:fridge",
-  "tap_action": {"action": "navigate", "navigation_path": "/lovelace/kitchen"},
+  "tap_action": {"action": "navigate", "navigation_path": "/my-dashboard/kitchen"},
   "badges": [
     {"type": "entity", "entity": "sensor.kitchen_temperature", "show_state": true},
-    {"type": "button", "icon": "mdi:lightbulb-off", "tap_action": {"action": "perform-action", "perform_action": "light.turn_off"}}
+    {"type": "button", "icon": "mdi:lightbulb-off", "tap_action": {"action": "perform-action", "perform_action": "light.turn_off", "target": {"area_id": "kitchen"}}}
   ]
 }
 ```
@@ -214,12 +214,11 @@ The only built-in card that renders Jinja2 templates — the go-to for computed/
 ```json
 {
   "type": "markdown",
-  "content": "Temp {{ states('sensor.living_room') }}°. Door {{ 'open' if is_state('binary_sensor.door','on') else 'closed' }}.",
-  "entity_id": ["sensor.living_room", "binary_sensor.door"]
+  "content": "Temp {{ states('sensor.living_room') }}°. Door {{ 'open' if is_state('binary_sensor.door','on') else 'closed' }}."
 }
 ```
 
-The card auto-detects entities referenced in the template; `entity_id` (a list) is an optional fallback for when that analysis misses some, forcing a re-render on those. `text_only: true` strips the card chrome for inline labels.
+The card re-renders when an entity used in the template changes. `entity_id` is accepted but ignored; to track another entity, read it in the template: `{% set _ = states('sensor.x') %}`. `text_only: true` strips the card chrome for inline labels.
 
 ### Shortcut Card
 
@@ -265,7 +264,7 @@ Quick controls available on tile, area, humidifier, and thermostat cards.
 | Fan | `fan-speed` (`style`: `"buttons"`/`"slider"`, 2026.12+), `fan-preset-modes`, `fan-direction`, `fan-oscillate` |
 | Media | `media-player-playback` (configurable `controls`), `media-player-volume-slider`, `media-player-volume-buttons`, `media-player-source`, `media-player-sound-mode` |
 | Weather | `temperature-forecast`, `precipitation-forecast` |
-| Generic display | `trend-graph` (history sparkline; `hours_to_show`), `bar-gauge` (`min`/`max`; since 2026.12 `severity`, a map such as `{green: 0, yellow: 50, red: 80}`, or `segments`, a list of `{from, color}`) |
+| Numeric `sensor` only | `trend-graph` (history sparkline; `hours_to_show`), `bar-gauge` (`min`/`max`; since 2026.12 `severity`, a map such as `{green: 0, yellow: 50, red: 80}`, or `segments`, a list of `{from, color}`) |
 | Generic control | `toggle`, `button` (run an action), `numeric-input` (`style`: `"buttons"`/`"slider"`), `select-options`, `counter-actions`, `date-set` |
 | Area card | `area-controls` |
 | Domain-specific | `alarm-modes`, `lock-commands`, `lock-open-door`, `vacuum-commands`, `vacuum-fan-speed` (`fan_speeds:` filter list), `lawn-mower-commands`, `humidifier-modes`, `humidifier-toggle`, `update-actions`, `water-heater-operation-modes` |
@@ -321,11 +320,13 @@ A **`type: shortcut`** badge (2026.5) is the badge-row counterpart of the shortc
 {
   "tap_action": {"action": "toggle"},
   "hold_action": {"action": "more-info"},
-  "double_tap_action": {"action": "navigate", "navigation_path": "/lovelace/lights"}
+  "double_tap_action": {"action": "navigate", "navigation_path": "/my-dashboard/lights"}
 }
 ```
 
 Action types: `toggle`, `perform-action`, `more-info`, `navigate`, `url`, `assist`, `none`.
+
+`navigation_path` is `/<url_path>/<view path>`. `/lovelace/...` reaches only the dashboard whose `url_path` is `lovelace`.
 
 `perform-action` is the renamed `call-service` — existing `action: call-service` configs (and the older `service`/`service_data` keys) still work, so don't flag them as broken; write new ones with `perform-action`.
 
@@ -417,7 +418,7 @@ A dashboard resource is only a `url` and a type; HA has no API that hosts the co
 ### Custom Card Workflow
 
 1. Write the card JavaScript class (see Minimal Custom Card above)
-2. Register it as a dashboard resource: `lovelace/resources/create` over WebSocket with `res_type: "module"` and `url`, or the Resources tab under Settings > Dashboards
+2. Register it as a dashboard resource: `lovelace/resources/create` over WebSocket with `res_type: "module"` and `url`, or Settings > Dashboards > three-dots menu > Resources
 3. Use the card in your dashboard config with the `custom:` prefix
 
 ```json
@@ -573,10 +574,7 @@ Custom cards predating sections views (early 2024) that haven't updated since ar
             "columns": 4,
             "square": false,
             "cards": [
-              {"type": "button", "name": "Lights", "icon": "mdi:lightbulb", "tap_action": {"action": "navigate", "navigation_path": "/lovelace/lights"}},
-              {"type": "button", "name": "Climate", "icon": "mdi:thermostat", "tap_action": {"action": "navigate", "navigation_path": "/lovelace/climate"}},
-              {"type": "button", "name": "Security", "icon": "mdi:shield-home", "tap_action": {"action": "navigate", "navigation_path": "/lovelace/security"}},
-              {"type": "button", "name": "Energy", "icon": "mdi:lightning-bolt", "tap_action": {"action": "navigate", "navigation_path": "/lovelace/energy"}}
+              {"type": "button", "name": "Lights", "icon": "mdi:lightbulb", "tap_action": {"action": "navigate", "navigation_path": "/my-dashboard/lights"}}
             ]
           }]
         },
@@ -602,9 +600,9 @@ Custom cards predating sections views (early 2024) that haven't updated since ar
           "type": "grid",
           "cards": [
             {"type": "heading", "heading": "Living Room", "icon": "mdi:sofa"},
-            {"type": "tile", "entity": "light.overhead", "features": [{"type": "light-brightness"}], "grid_options": {"columns": 4}},
-            {"type": "tile", "entity": "light.lamp", "features": [{"type": "light-brightness"}], "grid_options": {"columns": 4}},
-            {"type": "tile", "entity": "light.accent", "features": [{"type": "light-color-temp"}], "grid_options": {"columns": 4}}
+            {"type": "tile", "entity": "light.overhead", "features": [{"type": "light-brightness"}], "grid_options": {"columns": 6}},
+            {"type": "tile", "entity": "light.lamp", "features": [{"type": "light-brightness"}], "grid_options": {"columns": 6}},
+            {"type": "tile", "entity": "light.accent", "features": [{"type": "light-color-temp"}], "grid_options": {"columns": 6}}
           ]
         }
       ]
@@ -676,7 +674,7 @@ some servers ship one (sometimes as an opt-in/beta feature the user must enable)
 renders a view directly with no browser stack. Prefer the screenshot-only call for
 re-checks when you already hold the config; a combined config+screenshot call earns its
 payload only when you need both. Otherwise, where browser automation is available: write
-the config through the HA API, open `{base_url}/lovelace/{url_path}`, screenshot, adjust,
+the config through the HA API, open `{base_url}/{url_path}/{view_path}`, screenshot, adjust,
 repeat.
 
 **Read `{base_url}` from the instance; never assume `:8123`.** Since 2026.8 a new Home

@@ -18,7 +18,7 @@ Follow this workflow whenever you modify existing Home Assistant configuration: 
 
 ## Universal Workflow
 
-The order holds when you hand the steps to the user instead of running them: their instructions open with the consumer search (Step 2), and the rename comes after it. Two checks need UI steps the user can follow: open each dashboard edited in the UI and look for the old entity ID, since a rename does not update them; and open the options of each Min/Max helper and UI group that uses the entity, and select it again.
+The order holds when you hand the steps to the user instead of running them: their instructions open with the consumer search (Step 2), and the rename comes after it. Two checks need UI steps the user can follow: open each dashboard edited in the UI and look for the old entity ID, since a rename does not update them; and open each Min/Max, Template and Bayesian helper and UI group that uses the entity, and select or type the new ID.
 
 ### Step 1: Identify the full scope of change
 
@@ -143,7 +143,7 @@ When converting `device_id` triggers to `entity_id` triggers, or replacing `wait
 `wait_for_trigger` waits for a state *change*; `wait_template` checks the *current state* and re-renders when a referenced entity changes. These differ when the target state is already true at wait start: `wait_for_trigger` waits for the next matching trigger (the entity must leave the state and re-enter it), or for the timeout if one is set; `wait_template` returns immediately.
 
 **Automation callers (Step 2):**
-Search for scripts or other automations that call the automation you are restructuring via `automation.trigger` or `automation.turn_on`. Renaming or splitting an automation changes its entity_id and breaks these callers.
+Search for scripts or other automations that call the automation you are restructuring via `automation.trigger` or `automation.turn_on`. Splitting an automation creates new entity IDs and breaks these callers. Changing the alias changes the entity ID only when the automation has no `id`.
 
 ---
 
@@ -171,9 +171,7 @@ POST /api/config/config_entries/options/flow
 {"handler": "<group_config_entry_id>"}
 ```
 
-> **One active flow per Config Entry:** HA allows only one active Options Flow per Config
-> Entry at a time. If you open a detection flow to read current values, abandon or complete
-> it before initiating the fix flow. To abandon:
+> Close a flow you opened only to read:
 >
 > ```http
 > DELETE /api/config/config_entries/options/flow/<flow_id>
@@ -182,8 +180,7 @@ POST /api/config/config_entries/options/flow
 **Fix (Step 4):**
 After the registry rename, update group membership via the Options Flow.
 
-1. Initiate a new fix flow (the detection flow from above must be abandoned or completed
-   first). Read the current option values from `suggested_value`. Note the `flow_id`:
+1. Initiate a new fix flow. Read the current option values from `suggested_value`. Note the `flow_id`:
 
 ```http
 POST /api/config/config_entries/options/flow
@@ -224,7 +221,7 @@ Flow is the only way to read current group members.
 
 ## Config-Entry Data — Blind Spots for entity registry renames
 
-**Only some integrations follow a rename.** Integrations that collect entity_ids during their setup flow store them in the Config Entry — not in YAML and not in the Entity Registry. A helper built on one source entity listens for registry renames, rewrites its own `options` and reloads (Threshold has done so since 2025.6). A helper with a list of entities or a UI group does not, so its references keep pointing to the old (now non-existent) entity ID. A custom integration may or may not follow a rename: check it.
+**Only some integrations follow a rename.** Integrations that collect entity_ids during their setup flow store them in the Config Entry — not in YAML and not in the Entity Registry. A helper built on one source entity listens for registry renames, rewrites its own `options` and reloads (Threshold has done so since 2025.6). Min/Max helpers, UI groups, Bayesian observations and the text of templates do not, so their references keep pointing to the old (now non-existent) entity ID. A custom integration may or may not follow a rename: check it.
 
 | Integration | Storage field | Fields containing entity_ids | Follows a rename (2026.9) |
 |---|---|---|---|
@@ -232,7 +229,10 @@ Flow is the only way to read current group members.
 | Generic Thermostat | `options` | `heater`, `target_sensor` | ✅ |
 | Generic Hygrostat | `options` | `humidifier`, `target_sensor` | ✅ |
 | Derivative, Integration, Statistics, Trend, Utility Meter, Switch-as-X | `options` | the source entity | ✅ |
+| Proximity | `options` | `tracked_entities` | ✅ options only: reload the entry after each rename |
 | Min/Max Helper | `options` | `entity_ids` | ❌ |
+| Template helper, and History Stats `start`/`end` | `options` | entity IDs inside templates | ❌ |
+| Bayesian | subentry data | `entity_id`, `value_template` of each observation | ❌ |
 
 UI groups keep their members in `options.entities` and do not follow a rename either (→ see [Config-Entry-Groups](#config-entry-groups)).
 
@@ -240,7 +240,7 @@ UI groups keep their members in `options.entities` and do not follow a rename ei
 
 **Timing:** Patch Config-Entry data fields **before the HA restart**. An integration that starts with stale entity_ids can cause integration setup failures on restart.
 
-**Scan:** `GET /api/config/config_entries/entry` lists `entry_id`, `domain`, `title`, `state`, `supports_options` and `supports_reconfigure`, but no `data` or `options`, for every integration. Three ways to see stored values, each partial:
+**Scan:** `GET /api/config/config_entries/entry` lists `entry_id`, `domain`, `title`, `state`, `supports_options` and `supports_reconfigure`, but no `data` or `options`, for every integration. Four ways to see stored values, each partial:
 
 - `options`: when the entry has `supports_options: true`, open its Options Flow and read `suggested_value` or `default` in `data_schema` (pattern in [Config-Entry-Groups](#config-entry-groups)).
 - `data`: when the entry has `supports_reconfigure: true`, open its reconfigure flow and read `suggested_value` or `default` the same way:
@@ -250,13 +250,20 @@ POST /api/config/config_entries/flow
 {"handler": "<domain>", "entry_id": "<entry_id>"}
 ```
 
+- Subentries (Bayesian observations; its Options Flow does not show them): `config_entries/subentries/list` over WebSocket gives the `subentry_id` values but no data. Open each one, read `suggested_value`, and submit the new ID to the same flow:
+
+```http
+POST /api/config/config_entries/subentries/flow
+{"handler": ["<entry_id>", "observation"], "subentry_id": "<subentry_id>"}
+```
+
 - Diagnostics: `GET /api/diagnostics/config_entry/<entry_id>` returns what the integration's diagnostics include, when it has diagnostics. Some include `data`, with the values the integration chooses redacted.
 
 Abandon each flow you open only to read (`DELETE /api/config/config_entries/options/flow/<flow_id>` or `DELETE /api/config/config_entries/flow/<flow_id>`). A form with several steps shows only its first step's values.
 
 **Fix:**
 
-For Min/Max Helper (marked ❌), or a custom integration that keeps entity_ids in `options`: use the Options Flow. See the Config-Entry-Groups section above for the full Options Flow pattern. Integrations marked ✅ need no patch; after the rename, check that their options show the new ID.
+For Min/Max and Template helpers, or a custom integration that keeps entity_ids in `options`: use the Options Flow. See the Config-Entry-Groups section above for the full Options Flow pattern. Integrations marked ✅ need no patch; after the rename, check that their options show the new ID.
 
 For an integration that keeps an entity ID in `data` and has neither an Options Flow nor a reconfigure flow that edits it, no API-based fix path exists. Document this limitation to the user before proceeding with a rename. This is the one operation in this guide that a fetch-before-write rollback cannot undo, so treat the rename as irreversible: offer the user a full backup, and before renaming wait for their answer on the backup and their go-ahead for the rename itself — see [backups #when-a-full-backup-earns-its-cost](backups.md#when-a-full-backup-earns-its-cost).
 

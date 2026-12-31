@@ -63,9 +63,9 @@ class MyApp(Hass):
 
 **Rules:**
 
-- **Always register callbacks in `initialize()`**, never in `__init__()`. AppDaemon
-    calls `initialize()` after the plugin connection is established; `__init__()` runs
-    before that and HA API calls will fail silently.
+- **Always register callbacks in `initialize()`**, never in `__init__()`. In
+    `__init__()` the app is not registered yet, and API calls return an unfinished `Task`
+    instead of a value.
   
     Store handles from `listen_state()`, `listen_event()`, or `run_*()` only if you need to cancel a specific listener or timer during runtime (e.g., for one-shot listeners). For reload safety, this is not required—AppDaemon automatically cleans up all listeners and timers on reload.
 
@@ -236,8 +236,8 @@ def initialize(self):
     # Fixed time every day
     self.run_daily(self.morning_routine, "07:00:00")
 
-    # Every N seconds (starting now)
-    self.run_every(self.poll_api, self.datetime(), 60)
+    # Every N seconds, first call right away ("immediate" needs 4.5.13+; "now" waits one interval)
+    self.run_every(self.poll_api, "immediate", 60)
 
     # Sunrise / sunset with optional offset (seconds)
     self.run_at_sunrise(self.on_sunrise)
@@ -326,7 +326,7 @@ self.log("Action failed", level="ERROR")
 
 **Best practices:**
 
-- Include entity names and current values in log messages so `appdaemon.log` is
+- Include entity names and current values in log messages so the log is
   readable without cross-referencing the HA state history.
 - Use `level="DEBUG"` for high-frequency state change details; keep `INFO` for
   meaningful transitions only.
@@ -338,7 +338,7 @@ self.log("Action failed", level="ERROR")
 ### Basic App Entry
 
 ```yaml
-# /config/appdaemon/apps/apps.yaml
+# /config/apps/apps.yaml (path inside the AppDaemon App, not HA's /config)
 
 motion_light_hallway:
   module: motion_light # Python filename without .py
@@ -408,7 +408,7 @@ entity IDs stay in configuration rather than source code.
 ### Packages (Subdirectory Organisation)
 
 ```
-/config/appdaemon/apps/
+/config/apps/
   lighting/
     __init__.py        # required when using dotted module paths; not needed for flat module names
     motion_light.py
@@ -459,8 +459,9 @@ def initialize(self):
 
 ### Verifying Action Outcomes
 
-AppDaemon does not raise exceptions for failed actions. Verify critical
-outcomes by reading entity state after a short delay:
+When HA rejects an action, `call_service` returns a dict with `success: False` instead of
+raising. An action that does not exist raises and ends the callback. For critical outcomes,
+also read the entity state after a short delay:
 
 ```python
 def initialize(self):
@@ -498,13 +499,13 @@ def verify_thermostat(self, **kwargs):
 
 | Anti-pattern | Use instead | Why |
 | ------------ | ----------- | --- |
-| Calling `self.turn_on()` / `self.get_state()` in `__init__()` | Register everything in `initialize()` | Plugin connection not established during `__init__` — calls fail silently |
+| Calling `self.turn_on()` / `self.get_state()` in `__init__()` | Register everything in `initialize()` | In `__init__()` API calls return an unfinished `Task` instead of a value |
 | Calling `run_in` on repeated triggers without cancelling the previous handle | `cancel_timer(self._off_handle)` before each new `run_in` | Every trigger stacks an independent timer — devices toggle unpredictably |
 | Storing persistent state in instance variables | Use HA `input_number`, `input_boolean`, or `input_text` helpers  | Instance variables reset on app reload or daemon restart |
 | Hardcoding entity IDs inside the class body | Pass entity IDs via `self.args` in `apps.yaml` | Hardcoded IDs prevent reuse and require code edits per installation |
 | Accessing `self.get_state()` result without guarding for `"unavailable"` / `"unknown"` | `if new not in (None, "unavailable", "unknown")` | Unavailable sensors cause `float()` / `int()` to raise `ValueError` |
 | Polling state with a tight `run_every` loop | `listen_state` with `duration` parameter | Polling wastes CPU and bloats the log; `listen_state(duration=N)` is event-driven |
-| call_service("light.turn_on", ...) — dot notation | call_service("light/turn_on", ...) — slash notation | AppDaemon requires domain/service format; dot notation will cause the call to silently do nothing or log a warning, depending on the version. |
+| call_service("light.turn_on", ...) — dot notation | call_service("light/turn_on", ...) — slash notation | AppDaemon requires domain/service format; dot notation raises `ValueError`, and the rest of the callback does not run. |
 | `self.args["key"]` without `.get()` | `self.args.get("key", default)` | Missing key in `apps.yaml` raises `KeyError` at startup with no useful error message |
 | Writing a new AppDaemon app for logic that native HA can express | Use native automation, `choose`, `repeat`, or `wait_for_trigger` | AppDaemon adds a separate process, Python dependency, and longer restart cycle |
 
@@ -519,20 +520,24 @@ sources in addition to the standard HA config components listed in
 
 | Location | What to search |
 | -------- | -------------- |
-| `/config/appdaemon/apps/**/*.py` | Old entity ID as a string literal or default in `self.args.get(...)` |
-| `/config/appdaemon/apps/apps.yaml` | Old entity ID as a value in any app argument |
+| `/config/apps/**/*.py` | Old entity ID as a string literal or default in `self.args.get(...)` |
+| `/config/apps/**/*.yaml` and `**/*.toml` | Old entity ID as a value in any app argument |
 
-After updating, hot-reload is automatic (AppDaemon watches file changes). Confirm
-in `appdaemon.log` that the app reloaded without errors.
+These paths are inside the AppDaemon App, not HA's `/config`. Another App sees them in the
+AppDaemon folder (`a0d7b954_appdaemon`) under `/app_configs` or `/addon_configs`.
+
+After updating, hot-reload is automatic (AppDaemon watches file changes). Confirm that the app
+reloaded without errors in the AppDaemon App's log, or in the file set under `logs:` in
+`appdaemon.yaml`.
 
 ## Post-Edit Actions
 
 | Change type | Required action |
 | ----------- | --------------- |
 | New or edited `.py` app file | AppDaemon hot-reloads automatically on file save (requires `production_mode: false`, which is the default) |
-| Edit to `apps.yaml` | Hot-reload automatic; verify in `appdaemon.log` |
+| Edit to `apps.yaml` | Hot-reload automatic; verify in the AppDaemon log |
 | Edit to `appdaemon.yaml` (daemon config) | Restart the AppDaemon App — **Settings → Apps → AppDaemon → Restart** |
-| HA entity rename consumed by an app | Update all `.py` files and `apps.yaml`; hot-reload triggers automatically |
+| HA entity rename consumed by an app | Update all `.py` files and all app config files; hot-reload triggers automatically |
 | New Python package dependency | Add to AppDaemon App configuration (`python_packages` list) and restart the App |
 
 **Note:** HA renamed add-ons to **Apps** in 2026.2. The AppDaemon App appears under

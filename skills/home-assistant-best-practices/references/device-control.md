@@ -424,7 +424,7 @@ actions:
   - action: notify.mobile_app_phone
     data:
       title: "Motion Detected"
-      message: "Motion in {{ entity_name(trigger.entity_id) }}"
+      message: "Motion in {{ area_name(trigger.entity_id) or device_name(trigger.entity_id) }}"
       data:
         tag: "motion-alert"
         actions:

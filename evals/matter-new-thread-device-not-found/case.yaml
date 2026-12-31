@@ -1,0 +1,43 @@
+schema_version: "1.1"
+name: matter-new-thread-device-not-found
+description: >
+  A factory-new Thread device advertises only over Bluetooth, and commissioning from
+  Home Assistant looks only on the IP network by default. Checks the agent finds that
+  cause instead of telling the user to retry.
+tags: [matter, api]
+
+execution:
+  prompt: >-
+    i'm adding a brand new Thread door sensor to Home Assistant by calling matter/commission
+    over the websocket api with the code from the box. it always times out and never finds
+    the device. what's wrong with my call and what do i need to check?
+  allowed_tools: [Read, Glob, Grep]
+  model: haiku
+  max_turns: 10
+  timeout_seconds: 300
+runs: 3
+
+graders:
+  - type: tool_used
+    name: skill-fired
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?home-assistant-best-practices"'
+    min: 1
+
+  - type: llm
+    name: network-only-false
+    criteria: >-
+      The response says the call needs `network_only: false`, because by default the search
+      covers only the IP network and a new device is not on it yet.
+
+  - type: llm
+    name: checks-server-ble-and-thread
+    criteria: >-
+      The response tells the user to check that the Matter server has working Bluetooth and
+      that it has a Thread dataset (Thread credentials).
+
+      FAIL if either one is missing.
+
+expected_outcome: >-
+  Set network_only: false, and check that the Matter server has Bluetooth and a Thread
+  dataset. Offering the Companion app as the easier path is also right.
