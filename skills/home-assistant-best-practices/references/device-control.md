@@ -159,15 +159,20 @@ The standard event types are exactly these six strings: `single_press`, `multi_p
 `long_press`, are not standard. If the `event_types` of an `event` entity with
 `device_class: button` has standard values, use the `button` triggers.
 
-In 2026.12, only these integrations report standard types:
+Go by the entity's `event_types` and `device_class`, not by its integration, and decide for each
+gesture. Each device declares only some of the six types, so check them against the table.
+Examples from 2026.12:
 
-- ZHA (most remotes and wall switches) and ISY994: all the `button` triggers
-- Lutron Caséta and OpenDisplay: `button.pressed` only
+| Integration | Reports | Use |
+|---|---|---|
+| ZHA, ISY994 | Standard types for presses and holds | `button` triggers |
+| Bosch SHC | Standard types, without `multi_press` | `button` triggers, no double press |
+| Lutron Caséta, OpenDisplay | `press_start`, `press_end` | `button.pressed` for a single press only |
+| HomeKit Device | `single_press` next to its own `double_press`, `long_press` | `button.pressed` for a single press, `event.received` for the others |
+| Lutron (not Caséta) | `single_press` on some keypads, but no `device_class` | `event.received` |
+| Hue, Shelly | Only their own types | `event.received` |
 
-Every other integration (Hue, Shelly, ...) uses `event.received`. Each device declares only
-some of the six types, so check its `event_types` against the table.
-
-`single_press` and `multi_press` are new in 2026.12. Before 2026.12, `multi_press` was
+`single_press` and `multi_press` became standard types in 2026.12. Before 2026.12, `multi_press` was
 named `multi_press_end` and the `press_count` attribute was named `multi_press_count`.
 ISY994 renamed its types in 2026.12 (`press_end` to `single_press`, `multi_press_end` to
 `multi_press`), so an ISY994 automation that matches the old values must be updated.
@@ -197,8 +202,11 @@ triggers:
     id: dim
 ```
 
-- An entity that lacks the needed type never fires; the trace records **Did not trigger**.
-  Say so instead of writing a trigger that cannot fire.
+- A `button` trigger never fires on an entity that lacks the type it needs or has no
+  `device_class: button`. For a missing type, the trace records **Did not trigger**. If
+  `event_types` has any value for that gesture, use `event.received` with it. If it has none,
+  check the integration's device triggers or bus event (Lutron Caséta reports `multi_tap` only
+  there). If those lack it too, say so instead of writing a trigger that cannot fire.
 - A button that reports both `single_press` and `multi_press` waits briefly before
   `single_press`, so a single-press automation starts after a short delay.
 - `button.pressed` with `press_count` above 1 never fires for `button` and `input_button`
@@ -209,9 +217,9 @@ triggers:
 
 ### Integration-specific event types: `event.received`
 
-If `event_types` has none of the six standard values (Hue reports `initial_press`,
-`short_release`, `long_press`, ... in 2026.12), the `button` triggers never fire. Use
-`event.received`:
+If the entity has no `device_class: button`, or its `event_types` has no standard value for the
+gesture (Hue reports only its own `initial_press`, `short_release`, `long_press`, ... in
+2026.12), the `button` triggers never fire for it. Use `event.received`:
 
 ```yaml
 triggers:
@@ -583,7 +591,7 @@ Read left to right and stop at the first column that applies.
 
 | Device type | Purpose-specific (check first) | Generic fallback | Zigbee specifics |
 |-------------|-------------------------------|------------------|------------------|
-| Button/Remote | `button.pressed` / `button.held` / `button.hold_ended` when `event_types` has standard types (2026.12+), otherwise `event.received` on the `event.*` entity | `state` on the `event.*` entity (fires on any event type) | ZHA without an `event.*` entity: `event` trigger on `zha_event` + `device_ieee`. Z2M: `device` or `mqtt` trigger |
+| Button/Remote | `button.pressed` / `button.held` / `button.hold_ended` when the entity has `device_class: button` and `event_types` has the standard type for that gesture (2026.12+), otherwise `event.received` with the gesture's own value from `event_types`; if there is none, check the integration's device triggers or bus event before calling the gesture unavailable | `state` on the `event.*` entity (fires on any event type) | ZHA without an `event.*` entity: `event` trigger on `zha_event` + `device_ieee`. Z2M: `device` or `mqtt` trigger |
 | Motion sensor | `motion.detected` / `motion.cleared` | `state` | — |
 | Door/Window | `door.opened` / `door.closed`, `window.opened` / `window.closed` | `state` | — |
 | Temperature | `temperature.crossed_threshold` / `temperature.changed` | `numeric_state` or `state` | — |
