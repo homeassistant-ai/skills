@@ -42,7 +42,7 @@ Advance the menu by submitting `{"next_step_id": "<sub-type>"}` to the first ste
 
 ## Reading the Examples in This File
 
-Each helper below shows the **flat field set its creation mechanism accepts** — the config-flow
+Each helper below shows the **field set its creation mechanism accepts** — the config-flow
 step fields, or the storage-collection `<domain>/create` fields. That is the one representation
 the UI form, a raw `config_entries/flow` call, and any programmatic helper API all consume;
 core reuses the same `CONF_*` constants for both paths, so the keys match.
@@ -68,9 +68,10 @@ cannot express a case (`trend`, `tod` before 2027.1, `bayesian`, `filter`, `temp
 
 **Read the field names from the form.** Each flow step returns its `data_schema`, and the fields
 change between releases. Some fields sit inside a section (`type: expandable`) and must be
-submitted nested under the section's name. Since 2027.1 a field can also be visible only for some
-values of another field. HA drops a hidden field from the submission without an error, so check
-the finished helper.
+submitted nested under the section's name. Since 2027.1 some `history_stats` and `tod` fields apply
+only for some values of another field. The form shows this as a `visible` condition, and `required`
+counts only while the condition matches. HA drops a hidden field from the submission without an
+error, so compare `options` in the final `create_entry` result with what you sent.
 
 **`unique_id` is the one exception, and never a reason to choose YAML.** Most YAML platform
 schemas accept it; no flow does, because a flow-created helper gets one from its config entry.
@@ -462,7 +463,8 @@ type: time                    # time | ratio | count, default time
 state:                        # a LIST — several states can be counted together
   - "on"
 # --- step 3 (options) ---
-period: custom                # 2027.1+ only; leave it out on older versions
+period: custom                # 2027.1+ only; leave it out on older versions. For this range,
+                              # `period: today` alone replaces start, end and state_class
 start: "{{ today_at() }}"     # supply exactly two of start / end / duration
 end: "{{ now() }}"
 state_class: measurement
@@ -471,9 +473,9 @@ additional_settings:          # collapsed section
     minutes: 1
 ```
 
-**`period` (2027.1+, flow only)** defaults to `today`. Without `period: custom`, HA drops `start`,
-`end` and `state_class` without an error, and the helper measures today. Prefer a preset over
-templates:
+**`period` (2027.1+, flow only)** defaults to `today`, also when you edit an existing helper. If
+you leave it out, HA drops `start`, `end`, `duration` and `state_class` without an error, and the
+helper measures today. Always submit it. Prefer a preset over templates:
 
 | `period` | Measures | Also submit |
 |---|---|---|
@@ -813,7 +815,7 @@ after_time: "06:00:00"    # required
 before_time: "12:00:00"   # required
 ```
 
-Since 2027.1 each end can also be a sun event. `after` / `before` choose `time` (the default) or
+This payload works on every version. Since 2027.1 each end can also be a sun event. `after` / `before` choose `time` (the default) or
 `sun`, and decide which other fields apply:
 
 ```yaml
@@ -824,8 +826,10 @@ after_sun: sunset         # sunrise | sunset
 after_offset:             # optional duration mapping; negative values mean before the event
   hours: 1
 before: sun
-before_sun: sunrise
+before_sun: sunrise       # before_offset works like after_offset
 ```
+
+The flow takes an offset only on a sun event. For a fixed time, change the time itself.
 
 **The two shapes use different key names — this trips up copy-paste.** The YAML platform takes
 the time or sun event directly in `after` / `before`:
@@ -840,7 +844,7 @@ binary_sensor:
     before: sunrise
 ```
 
-**YAML-only before 2027.1:** sun events and offsets. On those versions a sun-relative window is a
+**YAML-only before 2027.1:** sun events, `after_offset` and `before_offset`. On those versions a sun-relative window is a
 legitimate reason to write the YAML platform, or use a `sun` condition in the automation instead
 of a helper.
 
@@ -1235,8 +1239,8 @@ Menu-based — pick a sub-type first (see [Menu-Based Helpers](#menu-based-helpe
 
 **`availability` is nested, not flat.** Every sub-type puts `availability` (and
 `location_accuracy`) inside a collapsed **`additional_options`** section. A flat
-`availability:` at the top of the payload fails validation. HA flattens the section when it
-sets the entry up, which is why the YAML platform shape shows the key at the top level.
+`availability:` at the top of the payload fails validation. The YAML platform shape has no
+sections and shows these keys at the top level.
 
 **Since 2027.1 more fields are nested.** Most sub-types group their optional fields into sections,
 and a field at its old place fails validation. Read the section names from the form's
@@ -1248,6 +1252,8 @@ and a field at its old place fails validation. Read the section names from the f
 | `binary_sensor` | `delay_options` | `delay_on`, `delay_off` |
 | `climate` | `hvac_mode_options` (required) | `hvac_modes`, `hvac_mode`, `set_hvac_mode`, `hvac_action` |
 | `climate` | `temperature_options` | `current_temperature`, `target_temperature`, `set_temperature`, `temperature_unit`, `min_temperature`, `max_temperature` |
+| `cover` | `position_options` | `position`, `set_cover_position`, `supported_speeds` |
+| `fan` | `speed_options` | `percentage`, `set_percentage`, `speed_count` |
 | `light` | `brightness_options` | `level`, `set_level` |
 | `light` | `hs_options` | `hs`, `set_hs` |
 | `light` | `color_temperature_options` | `temperature_kelvin`, `set_temperature` |
@@ -1270,7 +1276,7 @@ and a field at its old place fails validation. Read the section names from the f
 - No `state` field. `target_temperature` without `set_temperature` fails validation
 - **YAML-only:** a dual setpoint (`target_temperature_high` and `target_temperature_low`, set together), `target_temperature_step`, `precision`, and fan, preset and swing modes and humidity
 
-**template → light** color temperature: use `temperature_kelvin` (2026.12+). The older `temperature`, in mireds, is no longer offered for new helpers and stops working in 2027.6. When replacing it, convert the template too: `{{ (1000000 / mireds) | int }}`. Without `int`, 153 mireds gives 6535.9, which HA rejects as above the default maximum of 6535. `level`, `hs` and `temperature_kelvin` each need their action (`set_level`, `set_hs`, `set_temperature`). For the YAML keys see [template-guidelines](template-guidelines.md#template-options-deprecated-in-202612)
+**template → light** color temperature: use `temperature_kelvin` (2026.12+). The older `temperature`, in mireds, is no longer offered for new helpers and stops working in 2027.6. When replacing it, convert the template too: `{{ (1000000 / mireds) | int }}`. Without `int`, 153 mireds gives 6535.9, which HA rejects as above the default maximum of 6535. `level`, `hs` and `temperature_kelvin` each need their action (`set_level`, `set_hs`, `set_temperature`). Since 2027.1 each pair goes inside its section in the table above. For the YAML keys see [template-guidelines](template-guidelines.md#template-options-deprecated-in-202612)
 
 **template → device_tracker** (the native replacement for the legacy `device_tracker.see` action)
 - Required: `name`, and **either** `in_zones` (a list of zone entity_ids the device is considered in) **or** both `latitude` and `longitude` (templates)
@@ -1289,7 +1295,7 @@ state: "{{ states('sensor.solar_production') | float(0) - states('sensor.house_c
 unit_of_measurement: "W"
 device_class: power
 state_class: measurement
-device_id: null          # optional — attach the entity to an existing device
+# device_id: <device_id>  # optional: attach the entity to an existing device
 additional_options:      # collapsed section — availability lives HERE, not at top level
   availability: "{{ has_value('sensor.solar_production') and has_value('sensor.house_consumption') }}"
 ```
