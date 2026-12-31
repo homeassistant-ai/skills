@@ -599,8 +599,8 @@ Where a falsy value is meaningful, use the conversion filter, or test explicitly
 offline). Both are non-empty strings, so both are truthy: `| default('Unknown', true)`
 leaves them untouched and the template renders `unknown`. `has_value()` is the test that
 covers missing, `unknown`, and `unavailable` in one call — in a full template. Limited
-template contexts (a blueprint's `trigger_variables:`, `enabled:`) have no `states()` or
-`has_value()`; see [blueprint-guide #referencing-inputs-input-and-templating](blueprint-guide.md#referencing-inputs-input-and-templating).
+template contexts (`trigger_variables:`, and `enabled:` on a trigger or in `conditions:`) have no
+`states()` or `has_value()`; see [blueprint-guide #referencing-inputs-input-and-templating](blueprint-guide.md#referencing-inputs-input-and-templating).
 
 ### Availability Template
 
