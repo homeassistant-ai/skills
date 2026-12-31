@@ -544,8 +544,8 @@ Disabling an automation via *Settings → Automations → open automation → �
 While `enabled:` is not valid as a *top-level* automation key (above), it **is** valid on any individual trigger, condition, or action — as a boolean or a blueprint `!input`. A disabled element is skipped without disabling the whole automation. It also accepts a template, with different rules for each:
 
 - **Trigger:** a limited template (no `states()`) that sees only `trigger_variables:` and `!input`, rendered when the triggers attach
-- **Condition:** limited, and it sees no variables. Use only a boolean or `!input`: an undefined name there silently disables the condition
-- **Action:** since 2026.11 a full template with the run's variables, rendered each time the step runs. Before, limited and without variables
+- **Condition** (in `conditions:`, or inside `if`, `choose` and `and`/`or`/`not`): limited, and it sees no variables. Use only a boolean or `!input`: an undefined name there silently disables the condition
+- **Action**, including a condition used as a step under `actions:`: since 2026.11 a full template with the run's variables, rendered each time the step runs. Before, limited and without variables
 
 ```yaml
 triggers:

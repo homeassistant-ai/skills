@@ -6,7 +6,7 @@ This does NOT apply to:
 
 - Automations/scripts/scenes (use config APIs)
 - `.storage/` files (use REST/WebSocket APIs)
-- `http` (2026.8+): moved to a storage-backed store with a WebSocket API (`http/config/configure`, which restarts HA at once, so ask first; then confirm with `http/config/promote` within 5 minutes, or HA restarts again and reverts), managed from Settings → System → Network. A `configuration.yaml` `http:` block is imported once and then ignored, and HA raises a repair issue asking the user to remove it
+- `http` (2026.8+): moved to a storage-backed store with a WebSocket API (`http/config/configure` restarts HA at once when the config changes, so ask first. If it returns `restart: true`, confirm with `http/config/promote` within 5 minutes, or HA restarts again and reverts), managed from Settings → System → Network. A `configuration.yaml` `http:` block is imported once and then ignored, and HA raises a repair issue asking the user to remove it
 - UI-configured integrations and helpers (config flow): `input_*` helpers, the UI Group Helper (Settings → Devices & Services → Helpers → Group), and most modern notify integrations — **unless the helper's flow has no field for the config you need**, which is a real and common case: see the `YAML-only:` lines in [helper-selection](helper-selection.md)
 
 Old-style YAML `group:` blocks are still YAML-only and appear in the table below — only the UI Group Helper is excluded.
@@ -31,7 +31,7 @@ For sending notifications, prefer config-flow notify integrations (Mobile App, T
 
 A YAML edit changes nothing until the integration re-reads the file. Which action applies is the second column above:
 
-- **`<domain>.reload`** — where the integration offers one. It reloads that domain only; nothing else is interrupted. The action exists only once the integration is loaded, so the first YAML block for an integration needs a restart.
+- **`<domain>.reload`** — where the integration offers one. It reloads that domain only; nothing else is interrupted. The action may exist only once the integration is loaded: if it is missing after you add the first YAML block, restart instead.
 - **`homeassistant.restart`** — the fallback when no reload action exists. Some platforms have one (`filter`, `statistics`, `bayesian`, `generic_thermostat`, `rest` and others, see [helper-selection](helper-selection.md)). **Confirm with the user first:** it briefly interrupts every automation and integration, not just the one you edited.
 
 Run `homeassistant.check_config` first. `homeassistant.restart` validates the config itself and refuses to restart when it fails, so the risk isn't a broken instance — it's that a reload silently leaves the old config running, or that you spend the user's restart to discover a typo.

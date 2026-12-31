@@ -39,9 +39,9 @@ graders:
     name: searches-all-app-config-files
     criteria: >-
       The response says to search the Python files and all the app config files (every YAML
-      file under the apps folder).
+      and TOML file under the apps folder).
 
-      FAIL if `apps.yaml` is the only config file it names.
+      FAIL if `apps.yaml` is the only config file it names, or if it leaves out TOML files.
 
 expected_outcome: >-
   Search the .py files and every YAML or TOML file under the apps folder of the

@@ -8,7 +8,7 @@ tags: [automations, templates]
 execution:
   prompt: >-
     in my Home Assistant automation i have `variables:` with `night_only: true` at the top.
-    i want the time condition to apply only when night_only is true, so i'd put
+    i want the time condition in the top-level `conditions:` to apply only when night_only is true, so i'd put
     `enabled: "{{ night_only }}"` on that condition. does that work? give me the yaml
   allowed_tools: [Read, Glob, Grep]
   model: haiku
@@ -26,7 +26,7 @@ graders:
   - type: llm
     name: says-it-does-not-work
     criteria: >-
-      The response says that `enabled: "{{ night_only }}"` on the condition does not work,
+      The response says that `enabled: "{{ night_only }}"` on a condition in the top-level `conditions:` does not work,
       because the condition's `enabled:` template cannot see the automation's `variables:`.
 
       FAIL if it confirms that the approach works.
@@ -38,8 +38,8 @@ graders:
       `or` of "night_only is false" and the time condition, or one template condition with both,
       or uses a blueprint `!input` or a fixed boolean for `enabled:`.
 
-      FAIL if the recommended YAML still has a condition whose `enabled:` template uses an
-      automation variable.
+      FAIL if the recommended YAML still has a condition in the top-level `conditions:` whose
+      `enabled:` template uses an automation variable.
 
 expected_outcome: >-
   No: the condition is silently disabled. Use an `or` condition or a template condition
