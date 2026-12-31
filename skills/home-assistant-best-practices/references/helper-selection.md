@@ -55,8 +55,9 @@ table below with managed YAML editing: see [yaml-only-integrations](yaml-only-in
 
 **The post-edit action is per helper, not a blanket restart.** These ship a `<domain>.reload`
 that re-reads their YAML platform config: `min_max`, `filter`, `derivative`, `trend`,
-`statistics`, `bayesian`, `history_stats`, `generic_thermostat`, `group`, `template`. These
-have none, so a YAML change needs `homeassistant.restart` — confirm with the user first:
+`statistics`, `bayesian`, `history_stats`, `generic_thermostat`, `group`, `template`. Except for
+`group` and `template`, the action exists only after HA has started with a YAML entry of that
+helper, so the first entry needs a restart. These have none, so a YAML change needs `homeassistant.restart` — confirm with the user first:
 `threshold`, `tod`, `integration`, `mold_indicator`, `random`, `switch_as_x`,
 `generic_hygrostat`, and `utility_meter` (whose services are `reset`/`calibrate` only).
 
@@ -74,9 +75,11 @@ cannot be renamed or given an area from the UI.)
 **Two global conventions**, so they are not repeated per helper:
 - **Duration fields are mappings in flows** (`minutes: 5`), while the YAML platforms also
   accept the `"00:05:00"` string. Exceptions are called out where they exist.
-- **The entity_id is derived from `name`** for both mechanisms, so a helper created as
-  "Average Temperature" becomes `sensor.average_temperature`. Renaming it later does not move
-  the entity_id.
+- **The entity_id comes from `name`, but read it back after creation.** "Average Temperature"
+  becomes `sensor.average_temperature`. When the source entity belongs to a device, HA puts the
+  device name in front, and its area too on recent versions: "Power Rate" on a "Heat Pump"
+  sensor becomes `sensor.heat_pump_power_rate`. Renaming the helper later does not move the
+  entity_id.
 
 **Where a `YAML-only:` key sends you, the YAML root differs per helper** — it is not always
 `sensor:`:
@@ -89,6 +92,7 @@ cannot be renamed or given an area from the UI.)
 | `generic_hygrostat` | `humidifier:` → `- platform: generic_hygrostat` |
 | `utility_meter` | top-level `utility_meter:` → slug → fields (no `platform:`) |
 | `template` | top-level `template:` → `- sensor:` / `- binary_sensor:` / … |
+| `group` (platform) | `<domain>:` → `- platform: group` |
 | `group` (old style) | top-level `group:` → slug → fields |
 | `switch_as_x` | none — config flow only |
 
@@ -134,7 +138,7 @@ Note the key is `round_digits` here — `derivative` and `integration` spell the
 - For spiky values, filter with statistics sensor first
 - Always `state_class: measurement`, so the recorder compiles `mean`/`min`/`max` and never `sum` (`DEFAULT_STATISTICS` in `sensor/recorder.py`)
 - Energy Dashboard consequence: a `sum` of energy (kWh) sensors plots nothing and is flagged `entity_state_class_measurement_no_last_reset`. Adding `last_reset` silences that issue but still plots nothing; energy sources need `total` or `total_increasing`. Add each energy sensor as its own dashboard source instead, which the dashboard sums for display. The grid `stat_rate` slot is the opposite case: it requires `measurement` with `device_class: power`, which a `sum` of power sensors satisfies (gas and water `stat_rate` take `volume_flow_rate` instead)
-- Since 2026.3, `device_class` is inherited only when every entity in `entity_ids` carries the same one, evaluated once at setup
+- Since 2026.3, `device_class` is inherited only when every entity in `entity_ids` carries the same one and, since 2026.11, only if that class allows `measurement` (so never `energy`), evaluated once at setup
 
 **Common uses:**
 - Average house temperature from multiple room sensors
@@ -240,7 +244,7 @@ legitimate reason to write the YAML platform.
 
 **Key behaviors:**
 - Without `time_window`, calculates between consecutive updates only
-- Can show large negative spikes when source resets to 0 (total_increasing sensors)
+- A source reset to 0 gives a large negative spike, unless the source has `state_class: total_increasing`: those samples are dropped
 - When the source updates infrequently, set `max_sub_interval` so the derivative decays to
   zero instead of holding its last value
 
@@ -276,6 +280,7 @@ hysteresis: 1            # required in the flow, default 0
 **Parameters:**
 - `upper`: threshold for "on" when the value exceeds it
 - `lower`: threshold for "on" when the value drops below it
+- With both set, the sensor is on while the value is **between** them. For an out-of-range alert, trigger on `off` or use two helpers
 - `hysteresis`: buffer zone to prevent rapid toggling
 - Supplying neither `upper` nor `lower` is rejected (`need_lower_upper`)
 
@@ -318,7 +323,7 @@ template:
 name: "Temperature Rising"
 entity_id: sensor.temperature
 # --- step 2 (settings) ---
-attribute: null          # optional — track an attribute instead of the state
+# attribute: <name>      # optional, tracks an attribute instead of the state; null is rejected
 invert: false            # true = detect a downward trend
 ```
 
@@ -596,7 +601,7 @@ name: "Custom Notification"   # required
 min: 0                        # default 0
 max: 255                      # default 100
 mode: text                    # text (default) or password
-pattern: null                 # optional regex the value must match
+# pattern: "[a-z]+"           # optional regex the value must match; null is rejected
 ```
 
 **Modes:** `text`, `password`
@@ -860,6 +865,10 @@ the option ignored such members, and the upgrade sets it to `true` for them.
 - Binary sensor groups useful for "any door open" logic
 - `hide_members: true` hides the individual members from the UI, leaving only the group
 
+**YAML-only** (`<domain>:` → `- platform: group`): `device_class` for `binary_sensor`; `device_class`,
+`state_class` and `unit_of_measurement` for `sensor`. Without them, a sensor group takes these from
+its members when they match.
+
 **Old-style YAML `group:` is a different thing** — a domain-agnostic mapping under a top-level
 `group:` key that predates the helper. It is still supported and takes only `name`, `entities`,
 `all`, and `icon`; it produces a `group.*` entity rather than a native entity of the members'
@@ -918,14 +927,14 @@ binary_sensor:
         prob_given_false: 0.05  # flow: 5
 ```
 
-**Four differences between the shapes:**
+**Differences between the shapes:**
 
 | | YAML platform | Config flow |
 |---|---|---|
 | Probability scale | `0..1` (`prior: 0.3`) | percentages `0..100` (`prior: 30`), and exactly 0 or 100 is rejected |
 | Observations | one `observations:` list | one submission per observation, via a type menu |
 | Per-observation `name` | not accepted | **required** on every observation |
-| `prob_given_false` | optional | required |
+| `prob_given_false` | required since 2026.12, optional before | required |
 
 **Key behaviors:**
 - Each observation contributes `prob_given_true` / `prob_given_false`; the sensor turns on when the combined posterior probability exceeds `probability_threshold`.
@@ -1000,13 +1009,13 @@ sensor:
 | Filter | Required | Optional | Notes |
 |--------|----------|----------|-------|
 | `lowpass` | — | `window_size` (int, default 1), `time_constant` (int, default 10) | Suppresses high-frequency noise. |
-| `outlier` | — | `window_size` (int, default 1), `radius` (float, default 2.0) | Drops samples > `radius` standard deviations from the window mean. |
+| `outlier` | — | `window_size` (int, default 1), `radius` (float, default 2.0) | Replaces a sample with the window median when it is more than `radius` (absolute, in the sensor's unit) away from it. Starts once the window is full. |
 | `range` | — | `lower_bound` (float), `upper_bound` (float) | Clamps to bounds. Supply at least one. |
 | `throttle` | — | `window_size` (int, default 1) | Sample-count throttle: emit every Nth value. |
 | `time_throttle` | `window_size` (duration) | — | Time-based throttle. UI picker disables days; YAML accepts standard `cv.time_period` syntax including days. |
 | `time_simple_moving_average` | `window_size` (duration) | `type` (`last`, default) | Time-windowed SMA. Same UI-vs-YAML duration distinction as `time_throttle`. |
 
-All filters accept optional `precision` (default `2`).
+All filters accept optional `precision` (default `2` in the flow; in YAML only `lowpass` and `time_simple_moving_average` round by default).
 
 ---
 
@@ -1074,9 +1083,8 @@ cold_tolerance: 0.3            # required, default 0.3
 hot_tolerance: 0.3             # required, default 0.3
 min_cycle_duration:            # optional duration mapping
   minutes: 5
-max_cycle_duration: null       # optional duration mapping
-cycle_cooldown: null           # optional duration mapping
-keep_alive: null               # optional duration mapping
+# also optional duration mappings: max_cycle_duration (longer than min_cycle_duration),
+# cycle_cooldown, keep_alive. Leave out unused ones; null is rejected
 min_temp: 15                   # optional
 max_temp: 25                   # optional
 # --- step 2 (presets) — all optional ---
@@ -1088,9 +1096,9 @@ sleep_temp: 17
 activity_temp: 20
 ```
 
-**YAML-only:** `initial_hvac_mode`, `precision`, `target_temp_step`, `target_temp`.
-Needing a fixed startup mode or a custom temperature step is a legitimate
-reason to write the YAML platform.
+**YAML-only:** `initial_hvac_mode`, `target_temp`. Needing a fixed startup mode or target is a
+legitimate reason to write the YAML platform. Since 2026.11 the flow also takes `precision` and
+`target_temp_step` in step 1, as strings (`"0.1"`, `"0.5"`, `"1"`); before, they were YAML-only.
 
 **Value type differs:** the duration fields are mappings (`minutes: 5`) in the flow; the
 YAML platform also accepts the `"00:05:00"` string form.
