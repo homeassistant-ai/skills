@@ -5,7 +5,7 @@
 >
 > **Write `template:` YAML when** the user asks for it, when neither path is available, or when
 > the entity needs something the flow has no field for — **trigger-based templates**,
-> **`attributes:`**, or several entities in one block. Those cases are real and are marked
+> **`attributes:`**, a platform feature the form lacks, or several entities in one block. Those cases are real and are marked
 > *YAML-only* throughout this file; see
 > [helper-selection #template-helpers](helper-selection.md#template-helpers) for the full list.
 > The YAML blocks below show **config shape**. Where one is the thing to write, use managed
@@ -160,7 +160,7 @@ template:
   - sensor:
       - name: "Days Until Event"
         state: >
-          {% set event_date = as_datetime(states('input_datetime.event')) %}
+          {% set event_date = as_datetime(states('input_datetime.event')) | as_local %}
           {% set today = now().replace(hour=0, minute=0, second=0, microsecond=0) %}
           {{ ((event_date - today).days) }}
         unit_of_measurement: "days"
@@ -177,7 +177,7 @@ Do NOT use templates when a native alternative exists:
 | `{{ states('x') in ['a', 'b'] }}` | `condition: state` with `state: ["a", "b"]` |
 | `{{ states('x') \| float > 25 }}` | `condition: numeric_state` with `above: 25` |
 | `{{ now().hour >= 9 }}` | `condition: time` with `after: "09:00:00"` |
-| `{{ is_state('sun.sun', 'below_horizon') }}` | `condition: sun` with `after: sunset` |
+| `{{ is_state('sun.sun', 'below_horizon') }}` | `condition: state` on `sun.sun` with `state: below_horizon` (`condition: sun` with only `after: sunset` ends at midnight) |
 | Template sensor summing values | `min_max` helper with `type: sum` |
 | Template binary sensor with threshold | `threshold` helper |
 | Template sensor averaging over time | `statistics` helper |
@@ -240,14 +240,14 @@ template:
 ### Use state_class for Long-Term Statistics (Recommended for Numeric Sensors)
 
 **If long-term statistics are needed, set `state_class`.** Without it, HA writes no
-long-term statistics — the sensor will not appear in `statistics_meta` or in History graphs.
+long-term statistics — the sensor has no `statistics_meta` entry, and its history ends when the recorder purges it.
 `state_class` is optional for diagnostic or one-shot sensors where statistics are not required.
 (Verified on HA 2026.3: `statistics_meta` empty without `state_class`, entry created after adding it.)
 
-> **Energy Dashboard note:** `state_class` alone is not sufficient for Energy Dashboard
-> visibility. The sensor also needs `device_class: energy` (or `power`, `gas`, etc.) to
-> appear as a selectable source. A sensor with `state_class` but no matching `device_class`
-> will have long-term statistics but will not appear in the Energy Dashboard configuration.
+> **Energy Dashboard note:** set the matching `device_class` too (`energy`, `power`, `gas`,
+> `water`). Without it, gas and water sensors cannot be selected, and electricity sensors
+> raise a validation warning. Energy, gas and water also need `state_class: total_increasing`
+> or `total`, not `measurement`.
 
 Also mirror `device_class` from the source sensor where applicable (e.g., `duration`, `temperature`, `energy`).
 
@@ -420,12 +420,12 @@ For template conditions, use the shorthand:
 ```yaml
 # Shorthand (preferred)
 conditions:
-  - "{{ trigger.to_state.attributes.brightness > 100 }}"
+  - "{{ trigger.to_state.attributes.brightness | int(0) > 100 }}"
 
 # Long form (equivalent but verbose)
 conditions:
   - condition: template
-    value_template: "{{ trigger.to_state.attributes.brightness > 100 }}"
+    value_template: "{{ trigger.to_state.attributes.brightness | int(0) > 100 }}"
 ```
 
 ### Use Multiline Strings
@@ -458,7 +458,7 @@ automation:
             Light changed from {{ trigger.from_state.state }}
             to {{ trigger.to_state.state }}
             Entity: {{ trigger.entity_id }}
-            Brightness: {{ trigger.to_state.attributes.brightness | default('N/A') }}
+            Brightness: {{ trigger.to_state.attributes.brightness | default('N/A', true) }}
 ```
 
 ---
@@ -473,7 +473,7 @@ Always use `states()` function, not `states.sensor.x.state`:
 # RIGHT — Returns 'unknown' if entity doesn't exist
 {{ states('sensor.temperature') }}
 
-# WRONG — Errors if entity doesn't exist
+# WRONG — Renders empty and logs a warning if entity doesn't exist
 {{ states.sensor.temperature.state }}
 ```
 
@@ -517,8 +517,8 @@ States are text even when they look numeric, so `selectattr('state', 'lt', '20')
 
 ### Attribute Access with Default
 
-`state_attr` returns `None` when the attribute is absent (a light that is off has no
-`brightness`) or the entity does not exist. Jinja's `default` substitutes only for an
+`state_attr` returns `None` when the attribute is absent or null (the `brightness` of a light
+that is off) or the entity does not exist. Jinja's `default` substitutes only for an
 **undefined** name, and `None` is defined — so it passes straight through and the template
 renders the string `None`.
 
@@ -642,7 +642,7 @@ template:
 Templates in `value_template` for sensors update on EVERY state change of the source entity.
 
 ```yaml
-# EXPENSIVE - Runs on every source state change
+# EXPENSIVE - Renders every entity; HA limits it to once per minute, so it also lags
 template:
   - sensor:
       - name: "Expensive Sensor"
@@ -688,8 +688,8 @@ template:
         state: >
           {{ states.person | selectattr('state', 'eq', 'home') | list | count }}
 
-# Reference it elsewhere
-automation:
+# Reference it elsewhere, e.g. in an automation's conditions
+conditions:
   - condition: numeric_state
     entity_id: sensor.house_occupancy_count
     above: 0
@@ -763,9 +763,9 @@ The import goes inside every template that uses the macro — imports are per-te
 - `template.reload` does **not** reload `custom_templates` — it reloads the `template:` YAML entities
   only.
 - Reload swaps the sources but re-renders nothing — any consumer (a template entity, an automation, or
-  a script) shows the new macro at its next render or execution. For a template entity, check its
-  `last_reported`, not `last_changed`: the latter moves only when the state value changes, so a
-  same-value re-render looks like a failed reload.
+  a script) shows the new macro at its next render or execution. To check a reload,
+  render the macro through the template API. A state-based template entity writes nothing when the
+  result is the same, so neither `last_changed` nor `last_reported` moves.
 
 ### Imports Do Not Carry the Caller's Context
 
@@ -836,7 +836,7 @@ For a real return value, give the macro a `returns` argument and convert it with
 | `is_state('entity_id', 'state')` | Check if entity has state |
 | `is_state_attr('entity_id', 'attr', 'value')` | Check attribute value |
 | `has_value('entity_id')` | True if not unknown/unavailable |
-| `entity_name('entity_id')` | Get entity display name; preferred over `friendly_name` attribute (2026.4+) |
+| `entity_name('entity_id')` | Entity's own name without its device name; empty for a device's main entity unless `fallback=true` (2026.11+). Combine with `device_name()` (2026.4+) |
 | `state_attr_translated('entity_id', 'attr')` | Get translated attribute value, e.g., fan modes, HVAC actions (2026.4+) |
 
 ### Common Filters
@@ -861,7 +861,7 @@ For a real return value, give the macro a `returns` argument and convert it with
 | `utcnow()` | Current UTC datetime |
 | `today_at('HH:MM')` | Today at specific time |
 | `as_timestamp(dt)` | Convert to Unix timestamp |
-| `as_datetime(ts)` | Convert from timestamp |
+| `as_datetime(ts)` | Convert a timestamp or date string. A string without a time zone gives a naive datetime: add `\| as_local` before comparing with `now()` |
 | `as_timedelta(string)` | Parse duration string |
 
 ### Collection Filters

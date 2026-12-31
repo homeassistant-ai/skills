@@ -1228,7 +1228,9 @@ sets the entry up, which is why the YAML platform shape shows the key at the top
 - **YAML-only:** `icon`, `picture`, and `attributes` for extra attributes of your own (added in 2026.9, YAML-only), plus `unique_id`, as everywhere. `attributes` cannot set the entity's own: `source_type`, `in_zones`, `tracking_type`, `latitude`, `longitude` and `gps_accuracy` are rejected there
 - Not valid as config keys in **either** shape: `location_name`, `battery_level`, `source_type`, `host_name`, `mac_address`, `gps_accuracy`
 
-Other sub-types follow the same shape — a `state` template plus domain-appropriate metadata.
+Most other sub-types take a `state` template plus domain fields. `switch` and `alarm_control_panel`
+name it `value_template` in the flow (`state` in YAML). `button`, `event`, `image`, `update`,
+`weather` and `water_heater` have no state template: read their fields from `data_schema`.
 
 ```yaml
 # template → sensor (config-flow fields, after next_step_id: sensor)
@@ -1245,9 +1247,9 @@ additional_options:      # collapsed section — availability lives HERE, not at
 **Do not submit `unique_id`** — the flow assigns one from the config entry. It is a
 YAML-platform field only.
 
-**State restoration (2026.8+):** `fan`, `cover`, and `device_tracker` template entities
-restore their previous state after a restart, so they resume where they left off instead
-of coming back blank.
+**State restoration:** almost all template entities restore their last state after a restart
+(`fan`, `cover`, `device_tracker`, `light`, `lock`, `number`, `select` and `vacuum` since 2026.8).
+`button` does not.
 
 **The YAML platform shape** — needed for the cases the flow cannot express (below), and for
 defining several entities at once:
@@ -1273,6 +1275,7 @@ template:
 |---|---|
 | **Trigger-based templates** (`triggers:` / `action:` / `variables:` on the block, and per-entity `conditions:` since 2026.9) | The flow has no trigger step. Its per-sub-type action fields (`press`, `turn_on`, `set_value`, …) are entity *commands*, not a trigger block's `actions:` |
 | `attributes:` (extra state attributes; on every platform since 2026.9) | No field in the flow |
+| Platform features such as light `rgb`/`effect`/`min_kelvin`, fan preset modes/`oscillating`/`direction`, cover `tilt`, sensor `last_reset`, binary_sensor `auto_off`, and `optimistic` or `default_entity_id` on any | Not in the form's `data_schema` |
 | Several entities in one block | One entity per config entry |
 
 (`unique_id` is not in this table: the flow assigns one. See the note at the top of this file.)
