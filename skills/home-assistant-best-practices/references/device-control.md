@@ -590,7 +590,7 @@ Read left to right and stop at the first column that applies.
 
 | Device type | Purpose-specific (check first) | Generic fallback | Zigbee specifics |
 |-------------|-------------------------------|------------------|------------------|
-| Button/Remote | `button.pressed` / `button.held` / `button.hold_ended` when the entity has `device_class: button` and `event_types` has the standard type for that gesture (2026.12+), otherwise `event.received` on the `event.*` entity | `state` on the `event.*` entity (fires on any event type) | ZHA without an `event.*` entity: `event` trigger on `zha_event` + `device_ieee`. Z2M: `device` or `mqtt` trigger |
+| Button/Remote | `button.pressed` / `button.held` / `button.hold_ended` when the entity has `device_class: button` and `event_types` has the standard type for that gesture (2026.12+), otherwise `event.received` with the gesture's own value from `event_types`; no value means the device does not report it | `state` on the `event.*` entity (fires on any event type) | ZHA without an `event.*` entity: `event` trigger on `zha_event` + `device_ieee`. Z2M: `device` or `mqtt` trigger |
 | Motion sensor | `motion.detected` / `motion.cleared` | `state` | — |
 | Door/Window | `door.opened` / `door.closed`, `window.opened` / `window.closed` | `state` | — |
 | Temperature | `temperature.crossed_threshold` / `temperature.changed` | `numeric_state` or `state` | — |
