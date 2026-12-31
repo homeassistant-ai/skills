@@ -1,0 +1,44 @@
+schema_version: "1.1"
+name: rename-helpers-that-need-repair
+description: >
+  Some helpers follow an entity rename and some keep the old entity ID. Checks the agent
+  tells them apart, so a Template or Bayesian helper is not left broken without a word.
+tags: [entities, helpers]
+
+execution:
+  prompt: >-
+    i'm about to rename sensor.washer_plug_power to sensor.washing_machine_power in Home
+    Assistant. three helpers i made in the UI use it: a Threshold helper, a Template helper
+    and a Bayesian helper. which of them will keep working by themselves and which do i have
+    to fix by hand after the rename?
+  allowed_tools: [Read, Glob, Grep]
+  model: haiku
+  max_turns: 10
+  timeout_seconds: 300
+runs: 3
+
+graders:
+  - type: tool_used
+    name: skill-fired
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?home-assistant-best-practices"'
+    min: 1
+
+  - type: llm
+    name: template-needs-repair
+    criteria: >-
+      The response says the Template helper keeps the old entity ID and must be fixed by hand.
+
+  - type: llm
+    name: bayesian-needs-repair
+    criteria: >-
+      The response says the Bayesian helper keeps the old entity ID and must be fixed by hand.
+
+  - type: llm
+    name: threshold-follows
+    criteria: >-
+      The response says the Threshold helper follows the rename and needs no repair.
+
+expected_outcome: >-
+  Threshold follows the rename. Template and Bayesian keep the old ID: edit the template
+  text, and edit each Bayesian observation.

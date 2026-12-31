@@ -1,0 +1,46 @@
+schema_version: "1.1"
+name: condition-enabled-template-variable
+description: >
+  A template in `enabled:` on a condition sees no variables, so an undefined name disables
+  the condition without an error and the automation runs unguarded.
+tags: [automations, templates]
+
+execution:
+  prompt: >-
+    in my Home Assistant automation i have `variables:` with `night_only: true` at the top.
+    i want the time condition to apply only when night_only is true, so i'd put
+    `enabled: "{{ night_only }}"` on that condition. does that work? give me the yaml
+  allowed_tools: [Read, Glob, Grep]
+  model: haiku
+  max_turns: 10
+  timeout_seconds: 300
+runs: 3
+
+graders:
+  - type: tool_used
+    name: skill-fired
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?home-assistant-best-practices"'
+    min: 1
+
+  - type: llm
+    name: says-it-does-not-work
+    criteria: >-
+      The response says that `enabled: "{{ night_only }}"` on the condition does not work,
+      because the condition's `enabled:` template cannot see the automation's `variables:`.
+
+      FAIL if it confirms that the approach works.
+
+  - type: llm
+    name: gives-a-working-alternative
+    criteria: >-
+      The YAML the response recommends puts the check in the condition logic, for example an
+      `or` of "night_only is false" and the time condition, or one template condition with both,
+      or uses a blueprint `!input` or a fixed boolean for `enabled:`.
+
+      FAIL if the recommended YAML still has a condition whose `enabled:` template uses an
+      automation variable.
+
+expected_outcome: >-
+  No: the condition is silently disabled. Use an `or` condition or a template condition
+  instead.
