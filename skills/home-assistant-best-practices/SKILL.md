@@ -94,8 +94,9 @@ Default `single` mode is often wrong. See [automation-actions #automation-modes]
 **Exception:** Zigbee2MQTT autodiscovered device triggers are acceptable.
 
 ### 5. For buttons and remotes
-- **Standard event types (2026.12+):** in 2026.12 only ZHA, ISY994, Lutron Caséta and OpenDisplay `event.*` entities report them (exact values: `single_press`, `multi_press`, `press_start`, `press_end`, `long_press_start`, `long_press_end`). Use `button.pressed` (`press_count` for double/triple), `button.held`, `button.hold_ended`
-- **Every other integration's `event.*` entity (Hue, Shelly, ...):** `event.received` targeting that entity, with values from its `event_types` (see the anti-pattern row below)
+- **Read the `event.*` entity's `event_types` first.** They decide the trigger, not the integration
+- **Standard event types (2026.12+; exactly `single_press`, `multi_press`, `press_start`, `press_end`, `long_press_start`, `long_press_end`):** use `button.pressed` (`press_count` for double/triple), `button.held`, `button.hold_ended`
+- **Any other event types (Hue, Shelly, ...):** `event.received` targeting that entity, with values from its `event_types` (see the anti-pattern row below)
 - **ZHA:** the button triggers above if the device has an `event.*` entity (most remotes and wall switches since 2026.12), otherwise an `event` trigger with `device_ieee` (persistent)
 - **Z2M:** Event entities are experimental and off by default — use a `device` trigger (autodiscovered) or `mqtt` trigger
 

@@ -159,13 +159,11 @@ The standard event types are exactly these six strings: `single_press`, `multi_p
 `long_press`, are not standard. If the `event_types` of an `event` entity with
 `device_class: button` has standard values, use the `button` triggers.
 
-In 2026.12, only these integrations report standard types:
-
-- ZHA (most remotes and wall switches) and ISY994: all the `button` triggers
-- Lutron Caséta and OpenDisplay: `button.pressed` only
-
-Every other integration (Hue, Shelly, ...) uses `event.received`. Each device declares only
-some of the six types, so check its `event_types` against the table.
+Go by the entity's `event_types`, not by its integration: more integrations adopt the standard
+types with each release. In 2026.12, ZHA, ISY994, Bosch SHC, Lutron Caséta and OpenDisplay
+report them, while Hue and Shelly report their own types and need `event.received`. Each device
+declares only some of the six types, so check them against the table. Lutron Caséta and
+OpenDisplay, for example, support only `button.pressed`.
 
 `single_press` and `multi_press` are new in 2026.12. Before 2026.12, `multi_press` was
 named `multi_press_end` and the `press_count` attribute was named `multi_press_count`.
