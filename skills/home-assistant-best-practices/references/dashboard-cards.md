@@ -19,6 +19,8 @@ Pick the first row that matches what you have. If your tools are behind a tool s
 
 **Energy:** energy-carbon-consumed-gauge, energy-compare, energy-date-selection, energy-devices-detail-graph, energy-devices-graph, energy-distribution, energy-gas-graph, energy-grid-balance, energy-grid-neutrality-gauge, energy-sankey, energy-self-sufficiency-gauge, energy-solar-consumed-gauge, energy-solar-graph, energy-sources-table, energy-usage-graph, energy-water-graph, gas-flow-sankey (2026.12+), gas-sankey (2026.12+), power-sankey, power-sources-graph, water-flow-sankey, water-sankey
 
+**Energy (2027.1+):** energy-heat-graph, heat-sankey; gas-, heat- and water-devices-graph; gas-, heat- and water-devices-detail-graph; energy-resource-graph, energy-resource-sankey and energy-resource-flow-sankey (these three need `resource`: `gas`, `heat` or `water`)
+
 **Legacy:** `shopping-list` still renders but cannot be added from the UI. Use `todo-list`.
 
 ## Card Docs Pages

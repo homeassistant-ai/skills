@@ -153,6 +153,11 @@ Two Zigbee stacks need a check first:
   remote becomes `event_type: single` plus a `button` attribute: add a condition on
   `trigger.to_state.attributes.button`, or the trigger fires for every button.
 
+**Matter buttons have two `event.*` entities since 2027.1.** The new one reports the standard
+event types below. The old one, with types such as `multi_press_2`, is deprecated, disabled by
+default for new devices and removed in 2027.7. Move automations to the new entity. A latching
+switch has no new entity and keeps the old one.
+
 ### Standard event types: `button.*` triggers (2026.12+)
 
 The standard event types are exactly these six strings: `single_press`, `multi_press`

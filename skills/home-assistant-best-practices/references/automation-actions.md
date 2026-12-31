@@ -84,6 +84,29 @@ Both waits set `wait.completed` and `wait.remaining`:
         message: "Door still open after 5 minutes!"
 ```
 
+**`on_complete` / `on_timeout` (2027.1+)** replace that `if` block. Before 2027.1 HA rejects both keys, so keep the `wait.completed` check there:
+
+```yaml
+- wait_for_trigger:
+    - trigger: state
+      entity_id: binary_sensor.door
+      to: "off"
+  timeout:
+    minutes: 5
+  on_complete:                  # optional: the wait ended in time
+    - action: light.turn_off
+      target:
+        entity_id: light.hallway
+  on_timeout:                   # optional: the timeout passed first
+    - action: notify.mobile_app_phone
+      data:
+        message: "Door still open after 5 minutes!"
+```
+
+- Both work on `wait_for_trigger` and `wait_template`, and both need `timeout`
+- HA rejects them together with `continue_on_timeout: false`. To end the run on a timeout, put a `stop:` action in `on_timeout`
+- The steps after the wait run after either branch
+
 ### delay
 
 Pauses the sequence for a fixed time. Accepts a time string, a units dict, or a template. Prefer `wait_for_trigger` when waiting for an *event* rather than a fixed duration.
@@ -634,6 +657,11 @@ Home Assistant keeps the last 5 traces of each automation; a YAML automation wit
 none. Every run uses one, including a run that stops at a condition or takes no `choose` branch, so a
 frequent trigger pushes out the run you need to debug: a `time_pattern` with `minutes: "/5"` replaces
 all five within 25 minutes.
+
+Since 2027.1 the limit applies per outcome: 5 runs that finished, 5 that ended in an error, 5 that
+were aborted, and 5 that did not run (a condition was false, or the automation mode blocked the
+run). A failed run is no longer pushed out by successful ones. A run that takes no `choose` branch
+still counts as finished, so it can push out a finished run you need.
 
 If the poll only backs up a state change that a trigger could miss, replace it with change-driven
 triggers (`homeassistant` `start`, a state trigger with only `to:`). Raise the limit only if the
