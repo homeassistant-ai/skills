@@ -31,7 +31,7 @@ For sending notifications, prefer config-flow notify integrations (Mobile App, T
 
 A YAML edit changes nothing until the integration re-reads the file. Which action applies is the second column above:
 
-- **`<domain>.reload`** — where the integration offers one. It reloads that domain only; nothing else is interrupted. The action may exist only once the integration is loaded: if it is missing after you add the first YAML block, restart instead.
+- **`<domain>.reload`** — where the integration offers one. It reloads that domain only; nothing else is interrupted. The action may exist only once the integration is loaded: if it is missing after you add the first YAML block, restart instead. Restart too when the entries of one `- platform:` have different `scan_interval` values: the reload resets only one group of them.
 - **`homeassistant.restart`** — the fallback when no reload action exists. Some platforms have one (`filter`, `statistics`, `bayesian`, `generic_thermostat`, `rest` and others, see [helper-selection](helper-selection.md)). **Confirm with the user first:** it briefly interrupts every automation and integration, not just the one you edited.
 
 Run `homeassistant.check_config` first. `homeassistant.restart` validates the config itself and refuses to restart when it fails, so the risk isn't a broken instance — it's that a reload silently leaves the old config running, or that you spend the user's restart to discover a typo.
