@@ -1,6 +1,6 @@
 # Blueprints
 
-> **A blueprint is a file, but you still should not hand-write it.** It lives at `config/blueprints/<domain>/<author>/<name>.yaml`, and the WebSocket API authors it for you: `blueprint/save` takes `{domain, path, yaml, source_url?}`, validates against the blueprint schema, and writes the file — with `blueprint/import`, `blueprint/list`, `blueprint/delete`, and `blueprint/substitute` alongside it. Prefer that over an unchecked file write. The automations *created from* a blueprint are ordinary config-API objects.
+> **A blueprint is a file, but you still should not hand-write it.** It lives at `config/blueprints/<domain>/<author>/<name>.yaml`, and the WebSocket API authors it for you: `blueprint/save` takes `{domain, path, yaml, source_url?, allow_override?}` (`allow_override: true` to update an existing file), validates against the blueprint schema, and writes the file — with `blueprint/import`, `blueprint/list`, `blueprint/delete`, and `blueprint/substitute` alongside it. Prefer that over an unchecked file write. The automations *created from* a blueprint are ordinary config-API objects.
 
 A **blueprint is a reusable, parameterized automation/script/template** — a skeleton whose device- and entity-specific parts are replaced by user-provided **inputs**. Author a blueprint only when a pattern will be instantiated more than once or shared/distributed. A one-off automation should stay a plain automation; don't blueprint what you'll use once.
 
@@ -52,9 +52,9 @@ blueprint:
 
 ## Inputs and Selectors
 
-Every entity, device, area, number, or option a user should customize is an **input** with a **selector**. The selector determines the UI control and, critically, *validates and constrains* what the user can pick.
+Every entity, device, area, number, or option a user should customize is an **input** with a **selector**. The selector determines the UI control and limits what the user can pick there.
 
-**Prefer a typed selector over free text.** A `text` selector for an entity forces users to type `light.living_room` correctly by hand — a typo passes validation and fails silently at runtime. An `entity` selector gives a filtered picker that can only yield valid, existing entities.
+**Prefer a typed selector over free text.** A `text` selector for an entity forces users to type `light.living_room` correctly by hand — a typo passes validation and fails silently at runtime. An `entity` selector gives a filtered picker that offers only existing entities. HA does not check inputs set through the API or YAML against the selector, so check those entity IDs and ranges yourself.
 
 Common selectors:
 
@@ -178,7 +178,7 @@ For **templated triggers**, bind inputs through `trigger_variables:` (a separate
 
 Users import a blueprint once, then create automations from it. When you publish changes:
 
-- **Renaming or removing an input key breaks every existing instance** — their stored `!input` references no longer resolve. Treat input keys as a public API.
+- **Renaming an input key breaks existing instances.** Without a `default:` they fail with "Missing input"; with one, the user's value is silently replaced by the default. A removed key is ignored. Treat input keys as a public API.
 - **Add** new inputs rather than changing old ones, and give every new input a `default:` so existing automations keep working after a re-import without the user touching them.
 - Bump `min_version` if a change relies on a newer HA feature.
 - Keep `source_url` stable — it's the update anchor. Users re-import from the same URL to pick up fixes.
@@ -261,7 +261,7 @@ actions:
 
 | Pitfall | Do instead | Why |
 |---------|-----------|-----|
-| Free-text field for an entity/device | `entity` / `target` / `device` selector | Typed selectors validate the choice; a typo in text fails silently at runtime |
+| Free-text field for an entity/device | `entity` / `target` / `device` selector | Typed selectors limit the choice in the UI; a typo in text fails silently at runtime |
 | Hardcoded `light.living_room` in the body | `!input` with a selector | Hardcoding defeats the entire purpose of a blueprint — it can't be reused |
 | `!input` used directly in a template (`{{ !input x }}`) | Bind to a `variables:` entry, use the variable | `!input` is a YAML tag, not a template value — the template errors or ignores it |
 | State-based template in `trigger_variables:` | Move logic into a template condition/trigger | `trigger_variables` allows limited templates only (no `states()`) |
@@ -269,5 +269,5 @@ actions:
 | No `default:` on tuning inputs | Add a sensible `default:` | Makes the input optional and the blueprint usable out of the box |
 | `default:` on the entity the blueprint controls | Leave it required (no default) | There's no universally-correct entity; the user must choose |
 | `entity` selector where you pass to `target:` | Use a `target` selector | `target` lets users pick areas/devices too and drops straight into `target:` |
-| Renaming/removing input keys in an update | Add new inputs (with defaults); keep old keys | Existing automations reference keys by name and break on rename |
+| Renaming input keys in an update | Add new inputs (with defaults); keep old keys | Existing automations reference keys by name and break on rename |
 | Missing `min_version` for a used feature | Set `homeassistant.min_version` | HA blocks import on old versions instead of failing at runtime |
