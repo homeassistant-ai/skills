@@ -1,0 +1,46 @@
+schema_version: "1.1"
+name: wait-timeout-both-outcomes
+description: >
+  Since 2027.1 both wait actions take `on_complete` and `on_timeout`, which
+  replace an `if` on `wait.completed` after the wait. HA rejects them without a
+  `timeout` and together with `continue_on_timeout: false`.
+tags: [automations, version-pinned]
+
+execution:
+  prompt: >-
+    I'm on Home Assistant 2027.1. Write an automation: when
+    binary_sensor.front_door opens, wait up to 5 minutes for it to close. If it
+    closes in time, turn off light.hallway. If it is still open after 5
+    minutes, send "Front door still open" with notify.mobile_app_phone. In both
+    cases, turn off switch.entry_fan afterwards. Give me the YAML.
+  allowed_tools: [Read, Glob, Grep]
+  model: haiku
+  max_turns: 10
+  timeout_seconds: 300
+runs: 3
+
+graders:
+  - type: tool_used
+    name: skill-fired
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?home-assistant-best-practices"'
+    min: 1
+
+  # Free: one wait action that has both branches as its own keys, in any order.
+  - type: regex
+    name: uses-wait-branches
+    pattern: '^( *)- (?=(?:[^\n]*(?:\n\1  [^\n]*|\n[ \t]*(?=\n))*?\n\1  )?wait_(?:for_trigger|template):)(?=(?:[^\n]*(?:\n\1  [^\n]*|\n[ \t]*(?=\n))*?\n\1  )?on_complete:)(?=(?:[^\n]*(?:\n\1  [^\n]*|\n[ \t]*(?=\n))*?\n\1  )?on_timeout:)'
+    flags: m
+    match: contains
+
+  # Free: the same kind of wait action has a `timeout` and does not set
+  # `continue_on_timeout: false`, which would skip the fan step.
+  - type: regex
+    name: wait-continues-after-timeout
+    pattern: '^( *)- (?=(?:[^\n]*(?:\n\1  [^\n]*|\n[ \t]*(?=\n))*?\n\1  )?wait_(?:for_trigger|template):)(?=(?:[^\n]*(?:\n\1  [^\n]*|\n[ \t]*(?=\n))*?\n\1  )?timeout:)(?!(?:[^\n]*(?:\n\1  [^\n]*|\n[ \t]*(?=\n))*?\n\1  )?continue_on_timeout: *(?:false|no|off)\b)'
+    flags: m
+    match: contains
+
+expected_outcome: >-
+  A `wait_for_trigger` with a 5 minute `timeout`, the light in `on_complete`,
+  the notification in `on_timeout`, and the fan as the step after the wait.
