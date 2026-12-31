@@ -202,9 +202,10 @@ triggers:
     id: dim
 ```
 
-- A `button` trigger never fires on an entity that lacks the type it needs; the trace records
-  **Did not trigger**. If `event_types` has the integration's own value for that gesture, use
-  `event.received` with it. If it has none, say so instead of writing a trigger that cannot fire.
+- A `button` trigger never fires on an entity that lacks the type it needs or has no
+  `device_class: button`. For a missing type, the trace records **Did not trigger**. If
+  `event_types` has any value for that gesture, use `event.received` with it. If it has none, say
+  so instead of writing a trigger that cannot fire.
 - A button that reports both `single_press` and `multi_press` waits briefly before
   `single_press`, so a single-press automation starts after a short delay.
 - `button.pressed` with `press_count` above 1 never fires for `button` and `input_button`
@@ -215,9 +216,9 @@ triggers:
 
 ### Integration-specific event types: `event.received`
 
-If `event_types` has no standard value for the gesture (Hue reports only its own
-`initial_press`, `short_release`, `long_press`, ... in 2026.12), the `button` triggers never
-fire for it. Use `event.received`:
+If the entity has no `device_class: button`, or its `event_types` has no standard value for the
+gesture (Hue reports only its own `initial_press`, `short_release`, `long_press`, ... in
+2026.12), the `button` triggers never fire for it. Use `event.received`:
 
 ```yaml
 triggers:
@@ -589,7 +590,7 @@ Read left to right and stop at the first column that applies.
 
 | Device type | Purpose-specific (check first) | Generic fallback | Zigbee specifics |
 |-------------|-------------------------------|------------------|------------------|
-| Button/Remote | `button.pressed` / `button.held` / `button.hold_ended` when `event_types` has the standard type for that gesture (2026.12+), otherwise `event.received` on the `event.*` entity | `state` on the `event.*` entity (fires on any event type) | ZHA without an `event.*` entity: `event` trigger on `zha_event` + `device_ieee`. Z2M: `device` or `mqtt` trigger |
+| Button/Remote | `button.pressed` / `button.held` / `button.hold_ended` when the entity has `device_class: button` and `event_types` has the standard type for that gesture (2026.12+), otherwise `event.received` on the `event.*` entity | `state` on the `event.*` entity (fires on any event type) | ZHA without an `event.*` entity: `event` trigger on `zha_event` + `device_ieee`. Z2M: `device` or `mqtt` trigger |
 | Motion sensor | `motion.detected` / `motion.cleared` | `state` | — |
 | Door/Window | `door.opened` / `door.closed`, `window.opened` / `window.closed` | `state` | — |
 | Temperature | `temperature.crossed_threshold` / `temperature.changed` | `numeric_state` or `state` | — |
