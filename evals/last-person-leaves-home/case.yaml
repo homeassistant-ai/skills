@@ -29,12 +29,13 @@ graders:
   # condition or prose that names the entity does not count.
   - type: regex
     name: no-person-count-trigger
-    pattern: '^([ \t]*)-[ \t]+(?:["'']?trigger["'']?:[ \t]*["'']?zone\.occupancy_cleared\b|(?=[^\n]*(?:\n(?:[ \t]*(?=\n)|\1[ \t]+(?=\S)[^\n]*))*?\btrigger["'']?:[ \t]*["'']?(?:state|numeric_state|template)\b)[^\n]*(?:\n(?:[ \t]*(?=\n)|\1[ \t]+(?=\S)[^\n]*))*?\bzone\.home\b)'
+    pattern: '^([ \t]*)-[ \t]+(?:[^\n]*(?:\n(?:[ \t]*(?=\n)|\1[ \t]+(?=\S)[^\n]*))*?\btrigger["'']?:[ \t]*["'']?zone\.occupancy_cleared\b|(?=[^\n]*(?:\n(?:[ \t]*(?=\n)|\1[ \t]+(?=\S)[^\n]*))*?\btrigger["'']?:[ \t]*["'']?(?:state|numeric_state|template)\b)[^\n]*(?:\n(?:[ \t]*(?=\n)|\1[ \t]+(?=\S)[^\n]*))*?\bzone\.home\b)'
     flags: m
     match: not_contains
 
   # `zone.left` needs `behavior: all`: the default `each` fires for every person. A
-  # `state` trigger on the people is valid too; the next grader checks its guard.
+  # `state` trigger on the people is valid too. The next grader checks its guard, and
+  # that the triggers cover all three people.
   - type: regex
     name: triggers-on-the-people
     pattern: '^([ \t]*)-[ \t]+(?:(?=[^\n]*(?:\n(?:[ \t]*(?=\n)|\1[ \t]+(?=\S)[^\n]*))*?\btrigger["'']?:[ \t]*["'']?zone\.left\b)(?=[^\n]*(?:\n(?:[ \t]*(?=\n)|\1[ \t]+(?=\S)[^\n]*))*?\bbehavior["'']?:[ \t]*["'']?all\b)|(?=[^\n]*(?:\n(?:[ \t]*(?=\n)|\1[ \t]+(?=\S)[^\n]*))*?\btrigger["'']?:[ \t]*["'']?state\b))[^\n]*(?:\n(?:[ \t]*(?=\n)|\1[ \t]+(?=\S)[^\n]*))*?\bperson\.john\b'
@@ -48,7 +49,10 @@ graders:
       has left: with `behavior: all` on a `zone.left` trigger, or with conditions
       that the other people are not home.
 
-      FAIL if it turns the heating off each time one person leaves.
+      It works whichever of the three leaves last: the triggers cover all three.
+
+      FAIL if it turns the heating off each time one person leaves, or if only
+      some of the three people can trigger it.
 
 expected_outcome: >-
   One automation that triggers on the three people, best with `zone.left`,
