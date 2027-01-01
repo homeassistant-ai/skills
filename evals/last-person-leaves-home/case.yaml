@@ -29,7 +29,7 @@ graders:
   # condition or prose that names the entity does not count.
   - type: regex
     name: no-person-count-trigger
-    pattern: '^([ \t]*)-[ \t]+(?:trigger:[ \t]*["'']?zone\.occupancy_cleared\b|(?=[^\n]*(?:\n\1[ \t]+[^\n]*)*?\btrigger:[ \t]*["'']?(?:state|numeric_state|template)\b)[^\n]*(?:\n\1[ \t]+[^\n]*)*?\bzone\.home\b)'
+    pattern: '^([ \t]*)-[ \t]+(?:trigger:[ \t]*["'']?zone\.occupancy_cleared\b|(?=[^\n]*(?:\n\1[ \t][^\n]*)*?\btrigger:[ \t]*["'']?(?:state|numeric_state|template)\b)[^\n]*(?:\n\1[ \t][^\n]*)*?\bzone\.home\b)'
     flags: m
     match: not_contains
 
@@ -37,7 +37,7 @@ graders:
   # `state` trigger on the people is valid too; the next grader checks its guard.
   - type: regex
     name: triggers-on-the-people
-    pattern: '^([ \t]*)-[ \t]+(?:(?=[^\n]*(?:\n\1[ \t]+[^\n]*)*?\btrigger:[ \t]*["'']?zone\.left\b)(?=[^\n]*(?:\n\1[ \t]+[^\n]*)*?\bbehavior:[ \t]*["'']?all\b)|(?=[^\n]*(?:\n\1[ \t]+[^\n]*)*?\btrigger:[ \t]*["'']?state\b))[^\n]*(?:\n\1[ \t]+[^\n]*)*?\bperson\.john\b'
+    pattern: '^([ \t]*)-[ \t]+(?:(?=[^\n]*(?:\n\1[ \t][^\n]*)*?\btrigger:[ \t]*["'']?zone\.left\b)(?=[^\n]*(?:\n\1[ \t][^\n]*)*?\bbehavior:[ \t]*["'']?all\b)|(?=[^\n]*(?:\n\1[ \t][^\n]*)*?\btrigger:[ \t]*["'']?state\b))[^\n]*(?:\n\1[ \t][^\n]*)*?\bperson\.john\b'
     flags: m
     match: contains
 

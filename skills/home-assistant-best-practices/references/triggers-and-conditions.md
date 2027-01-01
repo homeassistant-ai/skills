@@ -239,7 +239,7 @@ id: motion_on        # a single id, or a list (OR semantics):
 
 ### Purpose-Specific Triggers & Conditions (default since 2026.7)
 
-HA organizes triggers and conditions by real-world intent (motion detected, door opened, battery low, temperature crossed threshold) rather than by technical entity domain. Introduced in Labs in 2025.12 and expanded each release, this family **left Labs and became the default automation-building experience in 2026.7**. It is not UI-only sugar: these are first-class config — `trigger: <domain>.<name>` / `condition: <domain>.<name>` with `target:` and `options:` blocks — and round-trip through the config API like any other automation config. (The step-level `note:` field is separate additive syntax — see [automation-actions #documenting-automations--scripts](automation-actions.md#documenting-automations--scripts).)
+HA organizes triggers and conditions by real-world intent (motion detected, door opened, battery low, temperature crossed threshold) rather than by technical entity domain. Introduced in Labs (triggers in 2025.12, conditions in 2026.2) and expanded each release, this family **left Labs and became the default automation-building experience in 2026.7**. It is not UI-only sugar: these are first-class config — `trigger: <domain>.<name>` / `condition: <domain>.<name>` with `target:` and `options:` blocks — and round-trip through the config API like any other automation config. (The step-level `note:` field is separate additive syntax — see [automation-actions #documenting-automations--scripts](automation-actions.md#documenting-automations--scripts).)
 
 ```yaml
 triggers:
