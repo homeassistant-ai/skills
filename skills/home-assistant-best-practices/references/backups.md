@@ -9,7 +9,7 @@
 **Three operations need explicit user confirmation before you act — every time, including when a backup already exists.** They differ in kind, so say which one applies:
 
 - **Restoring a backup** — *irreversible*: it discards every change made since that archive and restarts HA. The only way back is another backup taken before the restore.
-- **Deleting a backup** — *irreversible*: HA removes it from every location at once, cloud and network copies included. The Backups page and `backup/delete` cannot delete only the local copy; on OS/Supervised, `ha backups remove <slug> --location=.local` can.
+- **Deleting a backup** — *irreversible*: HA deletes it even if it is the last backup, and from every location at once, cloud and network copies included. Tell the user both. The Backups page and `backup/delete` cannot delete only the local copy; on OS/Supervised, `ha backups remove <slug> --location=.local` can.
 - **Upgrading Core or the OS** — *high-impact rather than strictly irreversible*: it can break integrations and custom components, and a pre-upgrade backup can undo a Core upgrade (not an OS one, see [Which Recovery Path](#which-recovery-path)), so offer one first; if the user declines, tell them the newest backup they already have, if any, lacks the changes made since it was taken.
 
 A backup lowers recovery risk; it does not authorize the action.
