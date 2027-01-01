@@ -34,7 +34,7 @@ Best practices for controlling devices, triggering from buttons and remotes, and
 
 ### The Core Problem
 
-`device_id` is an opaque Home Assistant identifier that nobody can edit. HA gives the same hardware its old ID back when it is re-added (within 30 days if its integration was removed), but **replaced hardware gets a new one**. Every automation that uses the old ID must then be changed.
+`device_id` is an opaque Home Assistant identifier that nobody can edit. HA gives a device its old ID back when it is re-added with the same identifiers (within 30 days if its integration was removed). Some devices return with new ones, such as a Matter device without a usable serial number, and **replaced hardware gets a new ID**. Every automation that uses the old ID must then be changed.
 
 `entity_id` is user-controllable: give the new device's entity the old ID, and every automation works again.
 

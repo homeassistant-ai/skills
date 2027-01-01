@@ -801,7 +801,7 @@ The purpose-specific `entered_home`/`left_home` triggers and `is_home`/`is_not_h
 
 `left_home` fired on any change away from `home`, including a move straight into another zone such as `work`. Replace it with `from: "home"`, not `to: "not_home"`, which misses that move. Both removed triggers ignored changes from or to `unavailable`/`unknown`; `not_from`/`not_to` keep that behavior.
 
-A state trigger on several people fires each time any of them changes, so it does not replace `left_home` with `behavior: last` (fire once everyone in the target has left). Use `zone.left` with `zone: zone.home` and `behavior: all`, for everyone or for a subset. Do not trigger on `zone.home` with `to: "0"` for this: a person whose trackers are all `unavailable` becomes `unknown` and leaves the count, so it also fires when the last person at home loses their connection.
+A state trigger on several people fires each time any of them changes, so it does not replace `left_home` with `behavior: last` (fire once everyone in the target has left). Use `zone.left` with `zone: zone.home` and `behavior: all`, for everyone or for a subset. Do not use `zone.home` with `to: "0"` or `zone.occupancy_cleared` for this. Both read the person count: a person whose trackers are all `unavailable` becomes `unknown` and leaves it, so they also fire when the last person at home loses their connection.
 
 `behavior: all` leaves `unknown` people out. If someone is at home but `unknown`, it still fires when the others leave. Before an action that matters, such as arming an alarm, add a condition that no person is `unknown` or `unavailable`.
 

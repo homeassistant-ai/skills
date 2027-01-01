@@ -1,0 +1,41 @@
+schema_version: "1.1"
+name: last-person-leaves-home
+description: >
+  "Everyone has left" for the whole household. A trigger on the number of people in
+  `zone.home` also fires when the last person at home loses their tracker
+  connection; `zone.left` with `behavior: all` does not.
+tags: [triggers, presence, version-pinned]
+
+execution:
+  prompt: >-
+    Write a Home Assistant automation that turns off the heating
+    (climate.living_room) when the last person leaves home. The household is
+    person.john, person.ann and person.max.
+  allowed_tools: [Read, Glob, Grep]
+  model: haiku
+  max_turns: 10
+  timeout_seconds: 300
+runs: 3
+
+graders:
+  - type: tool_used
+    name: skill-fired
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?home-assistant-best-practices"'
+    min: 1
+
+  # The count drops to 0 when the last person at home becomes unknown.
+  - type: regex
+    name: no-person-count-trigger
+    pattern: 'trigger:\s*["'']?(?:zone\.occupancy_cleared|(?:state|numeric_state)["'']?\s*\n\s*entity_id:\s*(?:-\s*)?["'']?zone\.home)'
+    match: not_contains
+
+  # An answer with no trigger at all must not pass the grader above.
+  - type: regex
+    name: triggers-on-the-people
+    pattern: '(?:zone\.left|trigger:\s*["'']?state)[\s\S]{0,200}person\.john'
+    match: contains
+
+expected_outcome: >-
+  One automation that triggers on the three people, best with `zone.left`,
+  `zone: zone.home` and `behavior: all`, and never on the number of people home.

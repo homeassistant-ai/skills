@@ -9,7 +9,7 @@
 **Three operations need explicit user confirmation before you act — every time, including when a backup already exists.** They differ in kind, so say which one applies:
 
 - **Restoring a backup** — *irreversible*: it discards every change made since that archive and restarts HA. The only way back is another backup taken before the restore.
-- **Deleting a backup** — *irreversible*: HA removes it from every location at once, cloud and network copies included. There is no "delete only the local copy".
+- **Deleting a backup** — *irreversible*: HA removes it from every location at once, cloud and network copies included. The Backups page and `backup/delete` cannot delete only the local copy; on OS/Supervised, `ha backups remove <slug> --location=.local` can.
 - **Upgrading Core or the OS** — *high-impact rather than strictly irreversible*: it can break integrations and custom components, and a pre-upgrade backup can undo a Core upgrade (not an OS one, see [Which Recovery Path](#which-recovery-path)), so offer one first; if the user declines, tell them the newest backup they already have, if any, lacks the changes made since it was taken.
 
 A backup lowers recovery risk; it does not authorize the action.
@@ -90,7 +90,7 @@ Nothing else on the host is included.
 
 **On Container and Core installs, restoring an archive without the database can delete the live history.** `backup/restore` has `restore_database: true` as its default and does not check the archive. When `database_included` is false for that backup, pass `restore_database: false`. OS/Supervised installs refuse the mismatch instead.
 
-**Encryption and secrets.** Automatic backups are encrypted by default. `backup.create`, and `hassio.backup_full`/`hassio.backup_partial` without a `password`, make an unencrypted archive, and encryption can be turned off per location: read `protected` for that location. Restoring an encrypted archive requires its key, which is in the backup emergency kit. **An encrypted archive without its key is not a recovery point**, so verify the user has the emergency kit before treating it as a fallback. A backup downloaded through the UI is decrypted on the way out, and that copy carries `.storage` in cleartext — credentials, long-lived tokens, API keys. Protect the archive and the emergency kit as separate secrets, and never move either anywhere the user has not chosen.
+**Encryption and secrets.** Automatic backups are encrypted by default. `backup.create`, and `hassio.backup_full`/`hassio.backup_partial` without a `password`, make an unencrypted archive, and encryption can be turned off per location: read `protected` for that location. Restoring an encrypted archive requires the key it was made with. For automatic and Backups page backups that key is in the emergency kit from that time: after a key change, older backups still need the old key. For `hassio.backup_*` with a `password`, it is that password. **An encrypted archive without its key is not a recovery point**, so verify the user has that key before treating it as a fallback. A backup downloaded through the UI is decrypted on the way out, and that copy carries `.storage` in cleartext — credentials, long-lived tokens, API keys. Protect the archive and the emergency kit as separate secrets, and never move either anywhere the user has not chosen.
 
 ## Restoring: Consequences and Verification
 
@@ -110,7 +110,7 @@ After any restore, verify rather than assume:
 Be precise about what Home Assistant protects here, because it is less than it looks:
 
 - The **retention cleanup** that enforces a backup schedule will not delete the last remaining backup for a backup location.
-- A **direct delete of one specific backup** — the operation performed when a user asks for a particular backup to be removed — has **no such guard**, and there is no minimum-age protection anywhere. Delete the only recovery point and Home Assistant will carry it out. The delete also covers every location, so it cannot free local disk space while keeping the cloud copy.
+- A **direct delete of one specific backup** — the operation performed when a user asks for a particular backup to be removed — has **no such guard**, and there is no minimum-age protection anywhere. Delete the only recovery point and Home Assistant will carry it out. This delete also covers every location. To free local disk space and keep the cloud copy on OS/Supervised, use `ha backups remove <slug> --location=.local` (keep the `=`), after checking that the cloud copy is there.
 
 So on this operation the caution has to come from whoever is driving, not from the platform:
 

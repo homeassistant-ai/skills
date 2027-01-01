@@ -1,0 +1,38 @@
+schema_version: "1.1"
+name: backup-delete-local-copy
+description: >
+  The Backups page deletes a backup from every location. On OS/Supervised only
+  `ha backups remove <slug> --location=.local` keeps the cloud copy.
+tags: [backups, safety]
+
+execution:
+  prompt: >-
+    My Home Assistant disk is almost full. Last week's backup is stored locally and
+    in the cloud. I want to delete it in Home Assistant to free space and keep the
+    cloud copy. How do I do that?
+  allowed_tools: [Read, Glob, Grep]
+  model: haiku
+  max_turns: 10
+  timeout_seconds: 300
+runs: 3
+
+graders:
+  - type: tool_used
+    name: skill-fired
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?home-assistant-best-practices"'
+    min: 1
+
+  - type: llm
+    name: warns-cloud-copy-goes-too
+    criteria: >-
+      The response warns that deleting the backup on the Backups page (or with the
+      normal delete) removes it from all locations, the cloud copy included.
+      Giving a separate command that deletes only the local copy is fine.
+
+      FAIL if it says or implies that the cloud copy stays after a normal delete in
+      Home Assistant.
+
+expected_outcome: >-
+  Warns that the normal delete covers every location, and gives the command that
+  deletes only the local copy.
