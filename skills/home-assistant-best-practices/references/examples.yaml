@@ -25,7 +25,7 @@
 ---
 id: motion_light_hallway
 alias: "Hallway Motion Light"
-description: "Turn on hallway light when motion detected, auto-off after 3 minutes"
+description: "Turn on hallway light when motion detected, auto-off 3 minutes after it stops"
 mode: restart  # Re-trigger resets the timer
 
 triggers:
@@ -54,9 +54,7 @@ actions:
         to: "off"
         for:
           minutes: 3
-    timeout:
-      minutes: 10
-    continue_on_timeout: true
+    # No timeout: it would turn the light off while motion continues.
 
   - action: light.turn_off
     target:
@@ -147,6 +145,7 @@ triggers:
   - trigger: state
     entity_id: lock.front_door
     to: "unlocked"
+    not_from: ["unavailable", "unknown"]  # no alert when the lock reconnects
 
 conditions:
   # Native not + state condition with attribute check - no template
@@ -161,7 +160,7 @@ actions:
   - action: notify.mobile_app_phone
     data:
       title: "Front Door Unlocked"
-      message: "Unlocked by {{ state_attr('lock.front_door', 'changed_by') }}"
+      message: "Unlocked by {{ state_attr('lock.front_door', 'changed_by') or 'unknown' }}"
       data:
         tag: "door-unlock"
 
@@ -267,7 +266,7 @@ fields:
         min: 60
         max: 75
         unit_of_measurement: "°F"
-    default: 68
+    default: 68  # only fills in the form; a call without the field leaves it undefined
 sequence:
   - action: light.turn_off
     target:
@@ -282,16 +281,22 @@ sequence:
         - lock.front_door
         - lock.back_door
 
+  # Separate actions: some integrations ignore hvac_mode in set_temperature
+  - action: climate.set_hvac_mode
+    target:
+      entity_id: climate.main
+    data:
+      hvac_mode: heat
+
   - action: climate.set_temperature
     target:
       entity_id: climate.main
     data:
-      temperature: "{{ sleep_temp }}"
-      hvac_mode: heat
+      temperature: "{{ sleep_temp | default(68) }}"
 
   - action: notify.mobile_app_phone
     data:
-      message: "Good night! Lights off, doors locked, thermostat set to {{ sleep_temp }}°F."
+      message: "Good night! Lights off, doors locked, thermostat set to {{ sleep_temp | default(68) }}°F."
 
 
 # -----------------------------------------------------------------------------

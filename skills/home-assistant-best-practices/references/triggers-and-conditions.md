@@ -42,7 +42,7 @@ for:
   minutes: 5
 ```
 
-**`for` needs one literal state (2026.10+).** A state condition that combines `for` with `attribute`, with a list of two or more states, or with an `input_*` entity ID as `state` fails validation. Before 2026.10 HA accepted these, but `for` is measured from the entity's `last_changed`, which follows neither an attribute nor a set of states.
+**`for` does not work with `attribute` or an `input_*` state (2026.10+).** A state condition that combines `for` with `attribute`, or with an `input_*` entity ID as `state`, fails validation. A list of states is accepted (only 2026.10.0 and 2026.10.1 rejected it), but `for` is measured from the entity's `last_changed`, so a change between two listed states restarts the clock.
 
 ```yaml
 # WRONG — fails validation since 2026.10: `for` with `attribute`
@@ -239,7 +239,7 @@ id: motion_on        # a single id, or a list (OR semantics):
 
 ### Purpose-Specific Triggers & Conditions (default since 2026.7)
 
-HA organizes triggers and conditions by real-world intent (motion detected, door opened, battery low, temperature crossed threshold) rather than by technical entity domain. Introduced in 2026.2 and expanded each release, this family **left Labs and became the default automation-building experience in 2026.7**. It is not UI-only sugar: these are first-class config — `trigger: <domain>.<name>` / `condition: <domain>.<name>` with `target:` and `options:` blocks — and round-trip through the config API like any other automation config. (The step-level `note:` field is separate additive syntax — see [automation-actions #documenting-automations--scripts](automation-actions.md#documenting-automations--scripts).)
+HA organizes triggers and conditions by real-world intent (motion detected, door opened, battery low, temperature crossed threshold) rather than by technical entity domain. Introduced in Labs in 2025.12 and expanded each release, this family **left Labs and became the default automation-building experience in 2026.7**. It is not UI-only sugar: these are first-class config — `trigger: <domain>.<name>` / `condition: <domain>.<name>` with `target:` and `options:` blocks — and round-trip through the config API like any other automation config. (The step-level `note:` field is separate additive syntax — see [automation-actions #documenting-automations--scripts](automation-actions.md#documenting-automations--scripts).)
 
 ```yaml
 triggers:
@@ -261,6 +261,7 @@ conditions:
 
 - **Targets, not entity lists.** Target an area/floor/label ("motion in the living room") and the automation follows area membership as sensors are added, swapped, or removed — no entity list to maintain. This also replaces most remaining legitimate uses of device triggers.
 - **`unavailable`/`unknown` handled internally.** Each block handles unavailable states and event-entity re-fire quirks internally: a purpose-specific trigger on an entity's state skips a change that starts from `unavailable` (from `unknown` too, except on stateless entities such as buttons and events), which also means an edge through them is missed (see [`from:` misses a change that passes through `unavailable`](#from-misses-a-change-that-passes-through-unavailable)).
+- **The device class must match.** `motion.*`, `occupancy.*`, `door.*` and similar keys act only on entities with that `device_class`, even when `target:` names the entity. Any other entity is ignored without an error, so the automation never runs: check the attribute first, and use a `state` trigger if it does not match.
 - **Cross-entity-type.** "Door opened" fires whether the door is a contact sensor or a motorized cover.
 - **Integration-extensible.** Integrations register their own (e.g. `zwave_js.*`), so the catalog grows over time.
 
@@ -294,7 +295,7 @@ The low-battery keys `battery.became_low`/`no_longer_low` (and conditions `batte
 | 2026.8 | Moon family (`moon.phase_changed` trigger; `moon.is_phase` / `moon.is_waning` / `moon.is_waxing` conditions) and vibration family (`vibration.detected` / `vibration.cleared` triggers; `vibration.is_detected` / `vibration.is_not_detected` conditions). Do not emit either on 2026.7 |
 | 2026.9 | Sun family again: `sun.golden_hour_started` / `_ended` and `sun.blue_hour_started` / `_ended`, each taking `options.period`: `any` (default) / `morning` / `evening`, plus `sun.midnight_sun_started` / `_ended` and `sun.polar_night_started` / `_ended` for polar latitudes; conditions `sun.is_golden_hour` / `sun.is_blue_hour` with the same `options.period`, and `sun.is_midnight_sun` / `sun.is_polar_night` |
 
-Since 2026.7, `options.for` durations on **conditions** are primed from recorded history, so a freshly created or reloaded condition does not restart its duration clock from zero. Trigger `for:` countdowns are not primed: a restart loses them and an `unavailable` blip resets them, as described in [`for:` duration resets](#for-duration-resets-on-restart-and-on-unavailable).
+Since 2026.7, `options.for` durations on **conditions** survive creating or reloading the automation, but a restart still resets many of them. Trigger `for:` countdowns do not survive: a restart loses them and an `unavailable` blip cancels them, as described in [`for:` duration resets](#for-duration-resets-on-restart-and-on-unavailable).
 
 The generic triggers below remain fully supported and are the right choice when no purpose-specific block matches the intent (attribute changes, template-derived conditions, webhooks, MQTT, etc.). As with everything in this file, create and update automations through the config API — the YAML shows the config shape, not a file to hand-edit.
 
@@ -316,10 +317,16 @@ triggers:
     from: "off"
     to: "on"
 
-# Any state change (omit to/from)
+# Any state or attribute change (omit to/from)
 triggers:
   - trigger: state
     entity_id: sensor.temperature
+
+# Any state change, attribute changes ignored
+triggers:
+  - trigger: state
+    entity_id: sensor.temperature
+    to: null
 
 # Attribute change
 triggers:
@@ -413,8 +420,8 @@ triggers:
 
 A `for:` clause (on `state` / `numeric_state` triggers, and on the `state` condition) measures
 **continuous** time the entity has held the matching state. Two cases that are easy to miss break
-that continuity: a condition's clock restarts from zero, and a trigger's countdown is cancelled (after
-a restart it may never start again):
+that continuity: a condition's clock restarts from zero, and a trigger's countdown is cancelled and may
+never start again:
 
 - **Every Home Assistant restart.** `last_changed` is re-stamped to start-up time, so a `state`
   condition's `for:` and `{{ now() - x.last_changed }}` math restart from zero. A **trigger's** `for:`
@@ -422,7 +429,9 @@ a restart it may never start again):
   Triggers are armed late in start-up, so one can miss an entity's first state (group helpers write
   theirs just before) and stay silent until the next matching change.
 - **A momentary `unavailable`.** Cloud-, Wi-Fi- and hub-backed entities routinely flick to
-  `unavailable` for a few seconds; each blip resets the clock.
+  `unavailable` for a few seconds. A trigger's countdown starts again on the return only for a
+  `to:`-only `state` trigger or a `numeric_state` trigger. A purpose-specific trigger
+  (`motion.cleared` with `for:`) or one with `from:` stays silent until the next full change.
 
 So a long `for:` (e.g. several hours) is **unreliable as a safety backstop** — frequent restarts or
 blips keep knocking it back and it may never reach the threshold.
@@ -444,13 +453,16 @@ actions:
     data:
       datetime: "{{ now() }}"
 
-# 2. Elsewhere, test elapsed time — the timestamp attribute is restart- and unavailable-proof:
+# 2. Elsewhere, test elapsed time. Set the helper once when you create it: an unset one
+#    reads as today 00:00, not none, so the test could pass at once.
 conditions:
   - "{{ state_attr('input_datetime.cooling_started', 'timestamp') is not none and now().timestamp() - state_attr('input_datetime.cooling_started', 'timestamp') >= 10800 }}"
 ```
 
 An `input_datetime` restores its value across restarts and is untouched by `unavailable` blips, so
-only the real start/stop events move it.
+only the real start/stop events move it. A start that passes through `unavailable`
+(`off` → `unavailable` → `cool`) is not stamped, and the test then reads the older stamp and can pass
+too early.
 
 **Restart catch-up for "off after N":** a separate automation waits N after start, then acts only if a
 `state` condition with `for:` N holds. Any later change fails the check and is left to the original
@@ -484,9 +496,10 @@ actions:
 When several entities' `last_changed` all jumped to the same time — one that isn't sunrise/sunset —
 that was a restart re-stamp, not a real state change.
 
-> 2026.7+ primes `options.for` duration tracking for purpose-specific **conditions** from recorded
-> history, so those don't restart from zero on creation/reload. Trigger `for:` countdowns are still
-> lost on restart, and `last_changed`-based template math still restarts from zero.
+> 2026.7+: a purpose-specific **condition** keeps its `options.for` duration on creation and reload.
+> A restart still resets it for conditions on one plain state (`motion.is_not_detected`,
+> `battery.is_low`), because they read `last_changed`. Others are primed from at most 6 hours of
+> recorded history.
 
 ### `unavailable` arms a numeric state trigger
 
@@ -521,13 +534,13 @@ triggers, so short-circuit on `trigger.platform` first:
 conditions:
   - "{{ trigger.from_state.state not in ['unavailable', 'unknown'] }}"
 
-# RIGHT — platform check first; is_number also rejects text states such as `idle`
+# RIGHT — lets every other trigger through; is_number also rejects text states such as `idle`
 conditions:
   - condition: template
     value_template: >
-      {{ trigger.platform == 'numeric_state'
-         and trigger.from_state is not none
-         and is_number(trigger.from_state.state) }}
+      {{ trigger.platform != 'numeric_state'
+         or (trigger.from_state is not none
+             and is_number(trigger.from_state.state)) }}
 ```
 
 ### Time Trigger
@@ -586,16 +599,16 @@ triggers:
     event_type: my_custom_event
 ```
 
-**Multi-trigger guard for `trigger.event`:** In automations mixing event and non-event triggers, `trigger.event` is `LoggingUndefined` for non-event triggers. Attribute access (`.data`, `.split()`) raises `UndefinedError`; `in` on a bare `LoggingUndefined` silently returns `False`. Use `trigger.platform == 'event'` as a short-circuit guard:
+**Multi-trigger guard for `trigger.event`:** In automations mixing event and non-event triggers, `trigger.event` is `LoggingUndefined` for non-event triggers. Attribute access (`.data`, `.split()`) raises `UndefinedError`; `in` on a bare `LoggingUndefined` silently returns `False`. Check `trigger.platform` first. Use `!= 'event' or`, not `== 'event' and`: the second form is false for every other trigger and blocks its runs.
 
 ```yaml
 # WRONG — trigger.event.data raises UndefinedError when a non-event trigger fires
 conditions:
   - "{{ 'light.kitchen' in trigger.event.data.entity_id }}"
 
-# RIGHT — guard prevents evaluating trigger.event on non-event triggers
+# RIGHT — filters event triggers only and lets the others through
 conditions:
-  - "{{ trigger.platform == 'event' and 'light.kitchen' in trigger.event.data.entity_id }}"
+  - "{{ trigger.platform != 'event' or 'light.kitchen' in trigger.event.data.entity_id }}"
 ```
 
 **Firing an event** (the action counterpart of this trigger) — useful for decoupling automations (one fires `my_event`, several others trigger on it):
@@ -656,6 +669,8 @@ To *check* zone membership in a condition rather than trigger on the transition,
 - **Triggers:** `zone.entered`, `zone.left`, `zone.occupancy_detected`, `zone.occupancy_cleared`
 - **Conditions:** `zone.in_zone`, `zone.not_in_zone`, `zone.occupancy_is_detected`, `zone.occupancy_is_not_detected`
 
+The four `occupancy` keys take only `options.zone` (required) and `options.for`. HA rejects `target:` and `behavior:` on them.
+
 ```yaml
 # Trigger — fires when a tracked person/device enters a zone
 triggers:
@@ -668,7 +683,7 @@ triggers:
       # for: "00:05:00"           # optional dwell time
 ```
 
-Triggers take `behavior: each` (default), `all`, or `first`; the matching **conditions** use a *different* enum — `behavior: any` (default) or `all` (see [Purpose-Specific Triggers & Conditions](#purpose-specific-triggers--conditions-default-since-20267)). The classic flat [Zone Trigger](#zone-trigger) / [Zone Condition](#zone-condition) and plain `state` triggers remain supported.
+`zone.entered` and `zone.left` take `behavior: each` (default), `all`, or `first`; the matching **conditions** use a *different* enum — `behavior: any` (default) or `all` (see [Purpose-Specific Triggers & Conditions](#purpose-specific-triggers--conditions-default-since-20267)). The classic flat [Zone Trigger](#zone-trigger) / [Zone Condition](#zone-condition) and plain `state` triggers remain supported.
 
 > The `person` and `device_tracker` `entered_home`/`left_home` triggers and `is_home`/`is_not_home` conditions were removed in **2026.5** (see [below](#presence-and-person-triggers-and-conditions-removed-in-20265)) — 2026.6 only *adds* these any-zone primitives as the native successor.
 
@@ -679,9 +694,11 @@ Fires when a Jinja template renders truthy. Prefer `state`/`numeric_state` whene
 ```yaml
 triggers:
   - trigger: template
-    value_template: "{{ states('sensor.temp') | float > 25 and is_state('binary_sensor.window', 'on') }}"
+    value_template: "{{ states('sensor.temp') | float(0) > 25 and is_state('binary_sensor.window', 'on') }}"
     for: "00:05:00"   # optional: template must stay true this long before firing
 ```
+
+Give `float` a default here. Without one, an `unavailable` sensor raises an error, and a running `for:` is not cancelled: the trigger can fire although the template was not true the whole time.
 
 ### Calendar Trigger
 
@@ -709,7 +726,7 @@ triggers:
     local_only: true               # optional; default true — set false for external callers
 ```
 
-Read the payload via `trigger.json`, `trigger.data` (form-encoded), `trigger.query`, or `trigger.headers`.
+Read the payload via `trigger.json` (JSON content type), `trigger.data` (form-encoded) or `trigger.query`. Request headers are not available.
 
 ### Home Assistant Trigger
 
@@ -755,7 +772,7 @@ triggers:
 
 ### Geolocation Trigger
 
-Fires when a transient entity from a geolocation feed (NWS alerts, GDACS, fire-service feeds, USGS quakes) enters or leaves a zone. Keyed by the feed `source`, not a fixed `entity_id`.
+Fires when a transient entity from a geolocation feed (GDACS, fire-service feeds, USGS quakes) enters or leaves a zone. Keyed by the feed `source`, not a fixed `entity_id`.
 
 ```yaml
 triggers:
@@ -784,9 +801,11 @@ The purpose-specific `entered_home`/`left_home` triggers and `is_home`/`is_not_h
 
 `left_home` fired on any change away from `home`, including a move straight into another zone such as `work`. Replace it with `from: "home"`, not `to: "not_home"`, which misses that move. Both removed triggers ignored changes from or to `unavailable`/`unknown`; `not_from`/`not_to` keep that behavior.
 
-A state trigger on several people fires each time any of them changes, so it does not replace `left_home` with `behavior: last` (fire once everyone in the target has left). When the target is every person, trigger on `zone.home` with `to: "0"`: a zone's state is the number of `person` entities in it. It does not count `device_tracker` entities. For a subset, trigger on those entities with `from: "home"` and add a `not` condition holding a `state: "home"` condition for each.
+A state trigger on several people fires each time any of them changes, so it does not replace `left_home` with `behavior: last` (fire once everyone in the target has left). Use `zone.left` with `zone: zone.home` and `behavior: all`, for everyone or for a subset. Do not trigger on `zone.home` with `to: "0"` for this: a person whose trackers are all `unavailable` becomes `unknown` and leaves the count, so it also fires when the last person at home loses their connection.
 
-The `device_tracker` device automations are a separate feature and were not removed: device triggers `enters`/`leaves` and device conditions `is_home`/`is_not_home`. Prefer `state` triggers and conditions over them anyway: a device automation stores a `device_id`, which changes when the device is re-added.
+`behavior: all` leaves `unknown` people out. If someone is at home but `unknown`, it still fires when the others leave. Before an action that matters, such as arming an alarm, add a condition that no person is `unknown` or `unavailable`.
+
+The `device_tracker` device automations are a separate feature and were not removed: device triggers `enters`/`leaves` and device conditions `is_home`/`is_not_home`. Prefer `state` triggers and conditions over them anyway: a device automation stores a `device_id`, which cannot be edited and changes when the device is replaced.
 
 ```yaml
 # WRONG — person.entered_home was removed in 2026.5
@@ -809,11 +828,14 @@ triggers:
     from: "home"
     not_to: ["unavailable", "unknown"]
 
-# RIGHT — last person leaves, when the target is every person (replaces left_home with behavior: last)
+# RIGHT — last of these people leaves home (replaces left_home with behavior: last)
 triggers:
-  - trigger: state
-    entity_id: zone.home
-    to: "0"
+  - trigger: zone.left
+    target:
+      entity_id: [person.john, person.ann]
+    options:
+      zone: zone.home
+      behavior: all
 
 # RIGHT — state condition
 condition: state
@@ -839,7 +861,8 @@ triggers:
     target:
       entity_id: timer.cooking
     options:
-      remaining: "00:05:00"
+      remaining:          # a mapping only; HA rejects "00:05:00" here
+        minutes: 5
 ```
 
 The legacy `event`-trigger form (`event_type: timer.finished` with `event_data: {entity_id: ...}`) still works, but the purpose-specific form supports targets and is preferred.
