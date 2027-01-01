@@ -1,6 +1,6 @@
 # Dashboard Card Types
 
-A card's visual editor in the running instance shows fields that instance accepts, at its installed version. It is not the full list: a card can accept YAML-only options its editor omits, and a custom card may have no editor at all. A field missing from the editor is not proof that it is invalid. The lists below are the built-in cards the card picker offers as of 2026.12. Custom cards have a `custom:` type and depend on what the instance has installed.
+A card's visual editor in the running instance shows fields that instance accepts, at its installed version. It is not the full list: a card can accept YAML-only options its editor omits, and a custom card may have no editor at all. A field missing from the editor is not proof that it is invalid. The lists below are the built-in cards the card picker offers as of 2027.1, plus those marked YAML-only. Entries marked with a version need that version or later. Custom cards have a `custom:` type and depend on what the instance has installed.
 
 ## Where to Read a Card's Fields
 
@@ -18,6 +18,8 @@ Pick the first row that matches what you have. If your tools are behind a tool s
 **Core:** alarm-panel, alert (2026.9+, YAML-only before 2026.11; its `color` option is `alert_color` since 2026.11), area, button, calendar, clock, conditional, date (2026.11+), distribution, entities, entity-filter, entity, gauge, glance, grid, heading, history-graph, horizontal-stack, humidifier, iframe, light, logbook, map, markdown, media-control, picture-elements, picture-entity, picture-glance, picture, plant-status, sensor, shortcut, statistic, statistics-graph, thermostat, tile, timer-list (2026.12+; for `timer_list.*` entities, not `timer.*` helpers), todo-list, vertical-stack, weather-forecast
 
 **Energy:** energy-carbon-consumed-gauge, energy-compare, energy-date-selection, energy-devices-detail-graph, energy-devices-graph, energy-distribution, energy-gas-graph, energy-grid-balance, energy-grid-neutrality-gauge, energy-sankey, energy-self-sufficiency-gauge, energy-solar-consumed-gauge, energy-solar-graph, energy-sources-table, energy-usage-graph, energy-water-graph, gas-flow-sankey (2026.12+), gas-sankey (2026.12+), power-sankey, power-sources-graph, water-flow-sankey, water-sankey
+
+**Energy (2027.1+):** energy-heat-graph, heat-sankey; gas-devices-graph, heat-devices-graph, water-devices-graph, gas-devices-detail-graph, heat-devices-detail-graph, water-devices-detail-graph, energy-resource-graph, energy-resource-sankey, energy-resource-flow-sankey (the last three are YAML-only and need `resource`: `gas`, `heat` or `water`)
 
 **Legacy:** `shopping-list` still renders but cannot be added from the UI. Use `todo-list`.
 

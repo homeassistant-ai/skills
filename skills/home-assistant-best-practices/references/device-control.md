@@ -153,6 +153,15 @@ Two Zigbee stacks need a check first:
   remote becomes `event_type: single` plus a `button` attribute: add a condition on
   `trigger.to_state.attributes.button`, or the trigger fires for every button.
 
+**Matter remotes and buttons have two `event.*` entities since 2027.1.** The new one reports the
+standard event types below. The old one, with types such as `multi_press_2`, is deprecated and
+will be removed in 2027.7. It stays enabled where it already existed and is disabled by default on
+new devices. Move automations to the new entity. Exceptions:
+
+- A rotary control's new entity reports `rotation` (attributes `direction`, `steps`): use `event.received`
+- A latching switch has only the old entity, which is not deprecated there
+- A doorbell has a single entity that reports `ring`
+
 ### Standard event types: `button.*` triggers (2026.12+)
 
 The standard event types are exactly these six strings: `single_press`, `multi_press`

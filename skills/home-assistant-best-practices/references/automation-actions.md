@@ -84,6 +84,29 @@ Both waits set `wait.completed` and `wait.remaining`:
         message: "Door still open after 5 minutes!"
 ```
 
+**`on_complete` / `on_timeout` (2027.1+)** replace that `if` block. Before 2027.1 HA rejects both keys, so keep the `wait.completed` check there:
+
+```yaml
+- wait_for_trigger:
+    - trigger: state
+      entity_id: binary_sensor.door
+      to: "off"
+  timeout:
+    minutes: 5
+  on_complete:                  # optional: the wait ended in time
+    - action: light.turn_off
+      target:
+        entity_id: light.hallway
+  on_timeout:                   # optional: the timeout passed first
+    - action: notify.mobile_app_phone
+      data:
+        message: "Door still open after 5 minutes!"
+```
+
+- Both work on `wait_for_trigger` and `wait_template`, and both need `timeout`
+- HA rejects them together with `continue_on_timeout: false`. To end the run on a timeout, put a `stop:` action in `on_timeout`
+- The steps after the wait run after either branch
+
 ### delay
 
 Pauses the sequence for a fixed time. Accepts a time string, a units dict, or a template. Prefer `wait_for_trigger` when waiting for an *event* rather than a fixed duration.
@@ -630,10 +653,22 @@ entity moves its id further, but the rule does not depend on it.
 
 ## Trace Retention
 
-Home Assistant keeps the last 5 traces of each automation; a YAML automation without an `id` keeps
-none. Every run uses one, including a run that stops at a condition or takes no `choose` branch, so a
+Before 2027.1, Home Assistant keeps the last 5 traces of each automation, whatever their outcome. On
+every version, a YAML automation without an `id` keeps none. Every run uses one, including a run that stops at a condition or takes no `choose` branch, so a
 frequent trigger pushes out the run you need to debug: a `time_pattern` with `minutes: "/5"` replaces
 all five within 25 minutes.
+
+Since 2027.1 the limit applies to each outcome separately, so successful runs no longer push out a
+failed one:
+
+- **Finished:** includes a run ended by a plain `stop:` and a run that took no `choose` branch
+- **Error**
+- **Aborted:** a condition step inside `actions` was false, `stop:` with `error: true`, or a wait
+  timed out with `continue_on_timeout: false`
+- **Did not run:** the automation's own `conditions` were false, or its mode blocked the run
+
+Runs in progress and cancelled runs (for example, replaced in `mode: restart`) are kept separately.
+A frequent trigger still pushes out older runs with the same outcome.
 
 If the poll only backs up a state change that a trigger could miss, replace it with change-driven
 triggers (`homeassistant` `start`, a state trigger with only `to:`). Raise the limit only if the

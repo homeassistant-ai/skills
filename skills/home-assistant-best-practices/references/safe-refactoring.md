@@ -342,7 +342,7 @@ WebSocket: `{"type": "lovelace/dashboards/list"}` → returns all dashboards wit
 
 ## Removing Unavailable Entities
 
-**`restored: true` does not mean orphaned.** HA gives a registry entity the state `unavailable` with `restored: true` whenever no running integration has added it: at startup, and when its config entry unloads. An integration that is retrying setup because its device is off looks exactly like one that dropped the entity. The UI says the same thing for both: status "Not provided" under Settings → Entities, and "This entity is no longer being provided by the ... integration" on the entity.
+**`restored: true` does not mean orphaned.** HA gives a registry entity the state `unavailable` with `restored: true` whenever no running integration has added it: at startup, and when its config entry unloads. An integration that is retrying setup because its device is off looks exactly like one that dropped the entity. Both show the status "Not provided" under Settings → Entities. Before 2027.1 the entity dialog also shows the same text for both. Since 2027.1 it says whether the integration cannot connect, failed to set up, is not loaded, or does not provide the entity.
 
 Before removing a restored entity, read its `config_entry_id` (`config/entity_registry/get` over WebSocket) and that entry's `state` (`GET /api/config/config_entries/entry`). In the UI, an integration that is not running shows "Failed setup, will retry" or a setup error on its card under Settings → Devices & services.
 

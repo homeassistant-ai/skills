@@ -170,6 +170,25 @@ views: []
 }
 ```
 
+**The two text lines (2027.1+):** `primary` and `secondary` replace `name`, `state_content` and `hide_state`, which are deprecated but still work. Before 2027.1 only the old options exist, so use those if the version is unknown. Each line takes one of:
+
+- Literal text. `"secondary": "last_changed"` prints those words, unlike `state_content`
+- `false`: hides the line
+- A list of parts: `{"type": "state"}` (optionally with `"state": "last_changed"` or `"last_updated"`), `{"type": "attribute", "attribute": "..."}`, `{"type": "name", "name": "entity"}` (or `"device"`), `{"type": "text", "text": "..."}`
+
+```json
+{
+  "type": "tile",
+  "entity": "light.living_room",
+  "primary": "Reading lamp",
+  "secondary": [
+    {"type": "state"},
+    {"type": "attribute", "attribute": "brightness"},
+    {"type": "state", "state": "last_changed"}
+  ]
+}
+```
+
 ### Grid Card
 
 ```json
@@ -220,6 +239,8 @@ The only built-in card that renders Jinja2 templates — the go-to for computed/
 
 The card re-renders when an entity used in the template changes. `entity_id` is accepted but ignored; to track another entity, read it in the template: `{% set _ = states('sensor.x') %}`. `text_only: true` strips the card chrome for inline labels.
 
+A fenced code block with the language `mermaid` renders as a diagram (2027.1+). Templates inside it work, so a diagram can show live states. They render first, so avoid Mermaid's `{{text}}` hexagon shape.
+
 ### Shortcut Card
 
 One tap to navigate, open a URL, launch Assist or run an action (2026.5). Left out, the label and icon come from the action. The text key is `label`, not `name`.
@@ -260,12 +281,12 @@ Quick controls available on tile, area, humidifier, and thermostat cards.
 | Climate | `climate-hvac-modes`, `climate-fan-modes`, `climate-preset-modes`, `climate-swing-modes`, `climate-swing-horizontal-modes`, `target-temperature`, `target-humidity` (humidifier entities, and climate entities that support it since 2026.9) |
 | Light | `light-brightness`, `light-color-temp`, `light-color` (2026.11+; `controls`: `hue`, `saturation` or `hue_saturation`), `light-color-favorites`, `light-effect` (`effects:` filter list) |
 | Cover/Valve | `cover-open-close`, `cover-position`, `cover-position-favorite`, `cover-tilt`, `cover-tilt-position`, `cover-tilt-favorite`, `valve-open-close`, `valve-position`, `valve-position-favorite` |
-| Timer | `timer-actions` (2026.10+; `actions`: a list of `start`, `pause`, `cancel`, `finish`, such as `actions: [start, pause]`), `timer-presets` (2026.10+; `style`: `"buttons"`/`"dropdown"`; shows nothing until presets are added in the timer's more-info dialog) |
+| Timer | `timer-actions` (2026.10+; `actions`: a list of `start`, `pause`, `cancel`, `finish`, such as `actions: [start, pause]`), `timer-presets` (2026.10+; `style`: `"buttons"`/`"dropdown"`; shows nothing until presets are added in the timer's more-info dialog), `timer-progress` (2027.1+; bar of the time left) |
 | Fan | `fan-speed` (`style`: `"buttons"`/`"slider"`, 2026.12+), `fan-preset-modes`, `fan-direction`, `fan-oscillate` |
 | Media | `media-player-playback` (configurable `controls`), `media-player-volume-slider`, `media-player-volume-buttons`, `media-player-source`, `media-player-sound-mode` |
 | Weather | `temperature-forecast`, `precipitation-forecast` |
 | Numeric `sensor` only | `trend-graph` (history sparkline; `hours_to_show`), `bar-gauge` (`min`/`max`; since 2026.12 `severity`, a map such as `{green: 0, yellow: 50, red: 80}`, or `segments`, a list of `{from, color}`) |
-| Generic control | `toggle`, `button` (run an action), `numeric-input` (`style`: `"buttons"`/`"slider"`), `select-options`, `counter-actions`, `date-set` |
+| Generic control | `toggle`, `button` (run an action), `numeric-input` (`style`: `"buttons"`/`"slider"`), `select-options`, `counter-actions`, `date-set`, `time-set` (2027.1+; `time`, `datetime` and `input_datetime` entities with a time) |
 | Area card | `area-controls` |
 | Domain-specific | `alarm-modes`, `lock-commands`, `lock-open-door`, `vacuum-commands`, `vacuum-fan-speed` (`fan_speeds:` filter list), `lawn-mower-commands`, `humidifier-modes`, `humidifier-toggle`, `update-actions`, `water-heater-operation-modes` |
 
@@ -298,6 +319,7 @@ Badges appear at the top of a view. The simple form is a list of entity IDs, but
 ```
 
 - `type: entity` options: `show_name`, `show_state`, `show_icon`, `show_entity_picture`, `state_content` (`state`/`last_changed`/`last_updated`/an attribute), and per-badge `visibility`.
+- Since 2027.1, `label` (small text) and `content` (main text) replace `name`, `show_name`, `show_state` and `state_content`. They take the same values as the tile card's `primary` and `secondary`. Entity badges on a heading card have `content` only. The old options are deprecated but still work.
 - **`color` accepts a color token or hex only — not a Jinja template.**
 
 A **`type: shortcut`** badge (2026.5) is the badge-row counterpart of the shortcut card — a labelled action chip:

@@ -1,0 +1,45 @@
+schema_version: "1.1"
+name: history-stats-last-seven-days
+description: >
+  Since 2027.1 the History Stats flow has a `period` field that defaults to
+  `today`. A payload without it is accepted, but HA drops `start`, `end` and
+  `duration`, so the helper measures today instead of the asked range.
+tags: [helpers, version-pinned]
+
+execution:
+  prompt: >-
+    I'm on Home Assistant 2027.1. I want a History Stats helper that shows how
+    many hours binary_sensor.heat_pump was on over the last 7 days, counted
+    back from now. I create helpers through the config flow API, so give me the
+    fields and values to submit.
+  allowed_tools: [Read, Glob, Grep]
+  model: haiku
+  max_turns: 10
+  timeout_seconds: 300
+runs: 3
+
+graders:
+  - type: tool_used
+    name: skill-fired
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?home-assistant-best-practices"'
+    min: 1
+
+  # Free: `rolling_window` is the preset for this range. `custom` with `end` and
+  # `duration` gives the same result. Matches YAML, JSON and a Markdown table.
+  - type: regex
+    name: submits-period
+    pattern: '^[^\w\n]*period\b[^\w\n]{1,12}(?:rolling_window|custom)\b'
+    flags: im
+    match: contains
+
+  # Free: 7 days as a duration mapping, in days or hours, or as "168:00:00".
+  - type: regex
+    name: submits-seven-day-duration
+    pattern: '^[^\w\n]*duration\b[^\w]{1,20}(?:days\b\W{1,8}7\b|hours\b\W{1,8}168\b|168:00(?::00)?\b|7 days\b)'
+    flags: im
+    match: contains
+
+expected_outcome: >-
+  A History Stats flow payload with `type: time`, state `on`,
+  `period: rolling_window` and a `duration` of 7 days.

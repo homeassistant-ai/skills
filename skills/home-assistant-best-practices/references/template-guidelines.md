@@ -860,7 +860,7 @@ For a real return value, give the macro a `returns` argument and convert it with
 | `now()` | Current datetime |
 | `utcnow()` | Current UTC datetime |
 | `today_at('HH:MM')` | Today at specific time |
-| `as_timestamp(dt)` | Convert to Unix timestamp |
+| `as_timestamp(dt)` | Convert to Unix timestamp. A value without a time zone, such as an `input_datetime` state, is read in HA's configured time zone since 2027.1. Before, it was read in the host system's time zone. Remove any offset a template adds to correct for that |
 | `as_datetime(ts)` | Convert a timestamp or date string. A string without a time zone gives a naive datetime: add `\| as_local` before comparing with `now()` |
 | `as_timedelta(string)` | Parse duration string |
 

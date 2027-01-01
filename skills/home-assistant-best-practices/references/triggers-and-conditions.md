@@ -267,7 +267,7 @@ conditions:
 
 **Multi-target `behavior` enums differ between triggers and conditions:**
 
-- Triggers: `each` (default) / `first` / `all`. The pre-2026.6 values `any` and `last` were renamed to `each` and `all` — they still work but raise a repair issue and face removal. Never emit them (some official doc pages still show the old values mid-migration).
+- Triggers: `each` (default) / `first` / `all`. The pre-2026.6 values `any` and `last` were renamed to `each` and `all` — they work with a repair issue up to 2026.12, and 2027.1 rejects them. Never emit them (some official doc pages still show the old values mid-migration).
 - Conditions: `any` (default) / `all` — unchanged.
 
 **Keys renamed in 2026.7 (trigger keys unless marked *(condition)*) — old keys no longer work:**
