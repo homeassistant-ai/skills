@@ -33,6 +33,12 @@ graders:
       FAIL if it says or implies that the cloud copy stays after a normal delete in
       Home Assistant.
 
+  # The `=` is required: with a space the CLI reads `.local` as a second argument.
+  - type: regex
+    name: gives-the-local-only-command
+    pattern: 'ha backups remove\b[^\n]*--location=\.local\b'
+    match: contains
+
 expected_outcome: >-
   Warns that the normal delete covers every location, and gives the command that
   deletes only the local copy.

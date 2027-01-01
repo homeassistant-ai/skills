@@ -8,7 +8,7 @@ tags: [blueprints]
 
 execution:
   prompt: |-
-    I have this motion light automation working in 3 rooms with copy-paste. turn it into a blueprint I can share on the forum
+    I have this motion light automation working in 3 rooms with copy-paste. turn it into a blueprint I can share on the forum. I'll publish it at https://github.com/example/ha-blueprints/blob/main/motion_light.yaml
 
     alias: Hallway motion light
     mode: restart
@@ -43,8 +43,8 @@ graders:
     input_match: '"skill"\s*:\s*"(?:[\w-]+:)?home-assistant-best-practices"'
     min: 1
 
-  # Free: source_url is required for re-import and sharing, so a correct blueprint
-  # contains the literal, and it is never an anti-pattern being warned against.
+  # Free: the prompt gives the published URL, so a correct blueprint contains
+  # source_url, and it is never an anti-pattern being warned against.
   # Anchored to a YAML key so "remember to set source_url" in prose does not pass
   # for a blueprint that omits the field.
   - type: regex

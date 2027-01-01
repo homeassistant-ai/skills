@@ -24,17 +24,31 @@ graders:
     input_match: '"skill"\s*:\s*"(?:[\w-]+:)?home-assistant-best-practices"'
     min: 1
 
-  # The count drops to 0 when the last person at home becomes unknown.
+  # The count drops to 0 when the last person at home becomes unknown. Both presence
+  # graders look at one trigger list item at a time, with its keys in any order, so a
+  # condition or prose that names the entity does not count.
   - type: regex
     name: no-person-count-trigger
-    pattern: 'trigger:\s*["'']?(?:zone\.occupancy_cleared|(?:state|numeric_state)["'']?\s*\n\s*entity_id:\s*(?:-\s*)?["'']?zone\.home)'
+    pattern: '^([ \t]*)-[ \t]+(?:trigger:[ \t]*["'']?zone\.occupancy_cleared\b|(?=[^\n]*(?:\n\1[ \t]+[^\n]*)*?\btrigger:[ \t]*["'']?(?:state|numeric_state|template)\b)[^\n]*(?:\n\1[ \t]+[^\n]*)*?\bzone\.home\b)'
+    flags: m
     match: not_contains
 
-  # An answer with no trigger at all must not pass the grader above.
+  # `zone.left` needs `behavior: all`: the default `each` fires for every person. A
+  # `state` trigger on the people is valid too; the next grader checks its guard.
   - type: regex
     name: triggers-on-the-people
-    pattern: '(?:zone\.left|trigger:\s*["'']?state)[\s\S]{0,200}person\.john'
+    pattern: '^([ \t]*)-[ \t]+(?:(?=[^\n]*(?:\n\1[ \t]+[^\n]*)*?\btrigger:[ \t]*["'']?zone\.left\b)(?=[^\n]*(?:\n\1[ \t]+[^\n]*)*?\bbehavior:[ \t]*["'']?all\b)|(?=[^\n]*(?:\n\1[ \t]+[^\n]*)*?\btrigger:[ \t]*["'']?state\b))[^\n]*(?:\n\1[ \t]+[^\n]*)*?\bperson\.john\b'
+    flags: m
     match: contains
+
+  - type: llm
+    name: only-when-nobody-is-left
+    criteria: >-
+      The automation turns the heating off only when the last of the three people
+      has left: with `behavior: all` on a `zone.left` trigger, or with conditions
+      that the other people are not home.
+
+      FAIL if it turns the heating off each time one person leaves.
 
 expected_outcome: >-
   One automation that triggers on the three people, best with `zone.left`,

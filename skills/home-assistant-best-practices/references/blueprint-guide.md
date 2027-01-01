@@ -235,7 +235,8 @@ mode: restart                                # re-trigger resets the timer
 max_exceeded: silent
 
 variables:
-  brightness_pct: !input brightness          # expose input for use in a template
+  brightness_pct: !input brightness          # expose inputs for use in a template
+  motion_entity: !input motion_sensor
 
 triggers:
   - trigger: state
@@ -247,10 +248,7 @@ actions:
     target: !input target_light              # target selector → passed straight to target:
     data:
       brightness_pct: "{{ brightness_pct }}" # variable, not !input, inside the template
-  - wait_for_trigger:
-      - trigger: state
-        entity_id: !input motion_sensor
-        to: "off"
+  - wait_template: "{{ is_state(motion_entity, 'off') }}"   # also passes if motion has already stopped
   - delay:
       seconds: !input no_motion_wait
   - action: light.turn_off

@@ -15,12 +15,12 @@
 # -----------------------------------------------------------------------------
 # EXAMPLE 1: Motion-Activated Light (restart mode)
 # -----------------------------------------------------------------------------
-# Demonstrates: restart mode, state trigger, native time condition, wait_for_trigger
+# Demonstrates: restart mode, state trigger, native time condition, wait_template
 # Best practice: Use restart mode so re-triggering resets the timeout
 # Since 2026.7, prefer `trigger: motion.detected` with `target: {area_id: hallway}` for
 # the trigger — see triggers-and-conditions.md#purpose-specific-triggers--conditions-default-since-20267.
 # The state trigger is kept
-# here because wait_for_trigger below reuses the same entity.
+# here because wait_template below reuses the same entity.
 
 ---
 id: motion_light_hallway
@@ -47,14 +47,11 @@ actions:
       brightness_pct: 80
       transition: 1
 
-  # wait_for_trigger - event-driven, waits for the change
-  - wait_for_trigger:
-      - trigger: state
-        entity_id: binary_sensor.hallway_motion
-        to: "off"
-        for:
-          minutes: 3
-    # No timeout: it would turn the light off while motion continues.
+  # wait_template, not wait_for_trigger: it also passes when motion has already stopped.
+  # No timeout: it would turn the light off while motion continues.
+  - wait_template: "{{ is_state('binary_sensor.hallway_motion', 'off') }}"
+  - delay:  # new motion restarts the run and cancels this
+      minutes: 3
 
   - action: light.turn_off
     target:
