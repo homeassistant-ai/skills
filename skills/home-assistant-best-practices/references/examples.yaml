@@ -47,11 +47,12 @@ actions:
       brightness_pct: 80
       transition: 1
 
-  # wait_template, not wait_for_trigger: it also passes when motion has already stopped.
-  # No timeout: it would turn the light off while motion continues.
-  - wait_template: "{{ is_state('binary_sensor.hallway_motion', 'off') }}"
-  - delay:  # new motion restarts the run and cancels this
-      minutes: 3
+  # wait_template, not wait_for_trigger: it also works when motion has already stopped.
+  # It waits for 3 minutes without motion, so motion after 23:00 keeps the light on too.
+  # now() re-checks once a minute. No timeout: it would turn the light off during motion.
+  - wait_template: >
+      {{ is_state('binary_sensor.hallway_motion', 'off')
+         and now() - states.binary_sensor.hallway_motion.last_changed >= timedelta(minutes=3) }}
 
   - action: light.turn_off
     target:

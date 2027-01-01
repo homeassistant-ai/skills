@@ -130,7 +130,7 @@ Stops the current run and starts fresh. Timer-based actions are reset.
 mode: restart  # Re-trigger resets the timer
 ```
 
-See [examples.yaml](examples.yaml) Example 1 for a complete motion-light automation using restart + wait_template + delay.
+See [examples.yaml](examples.yaml) Example 1 for a complete motion-light automation using restart + wait_template.
 
 ### queued
 
