@@ -9,8 +9,8 @@
 **Three operations need explicit user confirmation before you act — every time, including when a backup already exists.** They differ in kind, so say which one applies:
 
 - **Restoring a backup** — *irreversible*: it discards every change made since that archive and restarts HA. The only way back is another backup taken before the restore.
-- **Deleting a backup** — *irreversible*: the archive is gone, and with it any recovery point it was the last copy of.
-- **Upgrading Core or the OS** — *high-impact rather than strictly irreversible*: it can break integrations and custom components, and a recovery path is restoring a pre-upgrade backup, so offer one first; if the user declines, tell them the newest backup they already have, if any, lacks the changes made since it was taken.
+- **Deleting a backup** — *irreversible*: HA deletes it even if it is the last backup, and from every location at once, cloud and network copies included. Tell the user both. The Backups page and `backup/delete` cannot delete only the local copy; on OS/Supervised, `ha backups remove <slug> --location=.local` can.
+- **Upgrading Core or the OS** — *high-impact rather than strictly irreversible*: it can break integrations and custom components, and a pre-upgrade backup can undo a Core upgrade (not an OS one, see [Which Recovery Path](#which-recovery-path)), so offer one first; if the user declines, tell them the newest backup they already have, if any, lacks the changes made since it was taken.
 
 A backup lowers recovery risk; it does not authorize the action.
 
@@ -30,17 +30,20 @@ A backup lowers recovery risk; it does not authorize the action.
 |-----------|------------|
 | One automation / script / scene / dashboard / helper edit went wrong | **Roll the object back** — write its previous definition back through the config API. No restart, nothing else touched. Fetching before writing is what makes this possible; see [safe-refactoring #universal-workflow](safe-refactoring.md#universal-workflow). |
 | Several objects were edited in one session | **Roll each object back**, one at a time. Still no restart. |
-| A device, entity, or area was deleted from the registry | **Restore a full backup.** Registry state — IDs, area/label assignments, and the references other config held to them — cannot be recovered by writing a definition back. |
-| An integration or config entry was removed | **Restore a full backup.** Its entities went with it. |
+| A device, entity, or area was deleted from the registry | **Reload or re-add its integration first.** An entity or device that returns with the same unique ID gets its entity ID, device ID, name, area and labels back. Restore a backup only for what does not return. A deleted area does not return, and its assignments are lost without a backup. |
+| An integration or config entry was removed | **Add it again first.** For 30 days HA keeps the IDs, names, areas and labels of its entities and devices, and gives them back to those that return with the same unique ID. Its settings and credentials are gone: enter them again, or restore a backup. |
 | An App update or removal broke something | **Restore a full backup partially** — that App and its data only. Supervisor installs (OS/Supervised) only; elsewhere it is a full restore. |
-| A Core or Operating System upgrade broke the instance | **Restore a full backup.** |
+| A Core upgrade broke the instance | **Restore the pre-upgrade backup**, Home Assistant settings and database included. On OS/Supervised this also brings back the old Core version. On Container, recreate the container with the old image first, then restore. |
+| An Operating System upgrade broke the instance | **Boot the previous OS version:** `ha os boot-slot other`. A backup does not contain the OS. |
 | The instance no longer boots | **Restore a full backup** through the Supervisor / onboarding restore flow. |
 
 Prefer the narrowest path that can fix the fault. Object rollback is scoped to one object, needs no restart, and cannot lose unrelated work.
 
 **Partial restore is a narrower restore, not a rollback.** HA's partial restore (`hassio.restore_partial`) picks which parts of an existing backup to put back — Home Assistant settings, specific Apps, and folders. Including Home Assistant settings restarts HA. That is a different mechanism from writing one object's definition back through the config API, which restarts nothing.
 
-**Partial restore needs a Supervisor**, so it exists on Home Assistant OS and Supervised only. On Container and Core installs the `hassio` integration is not loaded, there is no partial restore, and the recovery options are object rollback or a full restore through whatever backup mechanism that install uses. Check which install you are on before offering a partial restore as a step.
+**`hassio.restore_full` works only on archives made by `hassio.backup_full`.** It refuses backups made on the Backups page or by the schedule, because those are stored as partial ones: restore them there, or with `hassio.restore_partial`. It also uninstalls every App that is not in the archive, so tell the user which ones before calling it.
+
+**Restoring single Apps or folders needs a Supervisor**, so it exists on Home Assistant OS and Supervised only. On Container and Core installs the `hassio` integration is not loaded. A restore there can only leave out the database (`restore_database: false` keeps the current history) or the settings (`restore_homeassistant: false` restores only the database). Check which install you are on before offering a partial restore as a step.
 
 ## When a Full Backup Earns Its Cost
 
@@ -79,13 +82,15 @@ Three things this test depends on:
 Backup contents are **selected per backup**, so what a given archive holds is a property of that archive, not of Home Assistant:
 
 - **Home Assistant settings** — the config directory: `.storage` registries, YAML configuration, and the stored automations, scripts, scenes, dashboards, and helpers.
-- **The recorder database — usually included, but confirm rather than assume.** Home Assistant Core's own backup config defaults `include_database` to true (2026.8.1), so history and long-term statistics normally *are* in the archive and *do* come back. Three things change that answer: the option can be switched off for an individual backup; on Supervised/OS the Supervisor API takes `homeassistant_exclude_database` per backup and the `backups_exclude_database` setting can make exclusion the *default* for every future one; and a recorder pointed at an external database lives outside the archive entirely. Check the archive and the install before telling a user their history will or won't return.
+- **The recorder database — usually included, but confirm rather than assume.** Home Assistant Core's own backup config defaults `include_database` to true (2026.8.1), so history and long-term statistics normally *are* in the archive and *do* come back. Three things change that answer: the option can be switched off for an individual backup; on Supervised/OS the Supervisor API takes `homeassistant_exclude_database` per backup and the `backups_exclude_database` setting applies to `hassio.backup_*` calls that leave that field out (not to UI or automatic backups); and a recorder pointed at an external database lives outside the archive entirely. Check the archive and the install before telling a user their history will or won't return.
 - **Apps**, individually selectable, with their data directories.
 - **Folders**, individually selectable: `share`, `addons/local`, `ssl`, `media`.
 
-Nothing else on the host is included, and a restore overwrites only the parts a given backup actually contains.
+Nothing else on the host is included.
 
-**Encryption and secrets.** Backups are password-protected by default, and restoring one requires its encryption key — the key issued in the backup emergency kit when HA sets up encrypted backups. **An archive without its key is not a recovery point**, so verify the user has the emergency kit before treating a backup as a fallback. A backup downloaded through the UI is decrypted on the way out, and that copy carries `.storage` in cleartext — credentials, long-lived tokens, API keys. Protect the archive and the emergency kit as separate secrets, and never move either anywhere the user has not chosen.
+**On Container and Core installs, restoring an archive without the database can delete the live history.** `backup/restore` has `restore_database: true` as its default and does not check the archive. When `database_included` is false for that backup, pass `restore_database: false`. OS/Supervised installs refuse the mismatch instead.
+
+**Encryption and secrets.** Automatic backups are encrypted by default. `backup.create`, and `hassio.backup_full`/`hassio.backup_partial` without a `password`, make an unencrypted archive, and encryption can be turned off per location: read `protected` for that location. Restoring an encrypted archive requires the key it was made with. For automatic and Backups page backups that key is in the emergency kit from that time: after a key change, older backups still need the old key. For `hassio.backup_*` with a `password`, it is that password. **An encrypted archive without its key is not a recovery point**, so verify the user has that key before treating it as a fallback. A backup downloaded through the UI is decrypted on the way out, and that copy carries `.storage` in cleartext — credentials, long-lived tokens, API keys. Protect the archive and the emergency kit as separate secrets, and never move either anywhere the user has not chosen.
 
 ## Restoring: Consequences and Verification
 
@@ -105,7 +110,7 @@ After any restore, verify rather than assume:
 Be precise about what Home Assistant protects here, because it is less than it looks:
 
 - The **retention cleanup** that enforces a backup schedule will not delete the last remaining backup for a backup location.
-- A **direct delete of one specific backup** — the operation performed when a user asks for a particular backup to be removed — has **no such guard**, and there is no minimum-age protection anywhere. Delete the only recovery point and Home Assistant will carry it out.
+- A **direct delete of one specific backup** — the operation performed when a user asks for a particular backup to be removed — has **no such guard**, and there is no minimum-age protection anywhere. Delete the only recovery point and Home Assistant will carry it out. This delete also covers every location. To free local disk space and keep the cloud copy on OS/Supervised, use `ha backups remove <slug> --location=.local` (keep the `=`), after checking that the cloud copy is there.
 
 So on this operation the caution has to come from whoever is driving, not from the platform:
 
@@ -120,7 +125,7 @@ Storage pressure is not the only legitimate reason to delete. A credential compr
 - **Backing up after the destructive step.** The archive now contains the damage.
 - **Using a full restore to undo one config edit.** It reverts every unrelated change since, and restarts HA.
 - **Assuming a direct backup delete is guarded.** It isn't — only the scheduled retention cleanup keeps a last backup.
-- **Treating an archive without its encryption key as a recovery point.** It cannot be restored.
+- **Treating an encrypted archive without its key as a recovery point.** It cannot be restored.
 - **Treating a UI-downloaded backup as an ordinary file.** It is decrypted, and it holds cleartext credentials and tokens.
 - **Claiming history will or won't come back without checking.** The recorder database is included by default, but per-backup selection and external databases both change the answer.
 - **Calling an action "reversible" without naming its inverse** — or treating a mechanical inverse as undoing the consequence, when the door was still unlocked in between.

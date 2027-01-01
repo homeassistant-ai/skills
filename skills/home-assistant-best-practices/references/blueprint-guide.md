@@ -46,7 +46,7 @@ blueprint:
     # ... see below
 ```
 
-- **`source_url`** — the canonical URL of the blueprint file. Always set it. It enables **"Re-import blueprint"** (in-place updates when you publish a fix), provides attribution, and is what the *Import Blueprint* dialog stores. A blueprint without `source_url` can't be updated from source and is awkward to share.
+- **`source_url`** — the canonical URL of the blueprint file. Set it if the file is published, and leave it out otherwise: never invent a URL. It enables **"Re-import blueprint"** (in-place updates when you publish a fix), provides attribution, and is what the *Import Blueprint* dialog stores. A blueprint without `source_url` can't be updated from source and is awkward to share.
 - **`min_version`** — set it when the blueprint uses a feature added in a specific release (e.g. input sections need `2024.6.0`; the in-item `action:` key replacing `service:` needs `2024.8.0`; the plural `triggers:`/`conditions:`/`actions:` keys and the in-item `trigger:` key replacing `platform:` need `2024.10.0`). HA refuses to import the blueprint on older versions instead of failing mysteriously at runtime.
 - **`domain`** must match the body: an `automation` blueprint has `triggers:`/`actions:`, a `script` blueprint has a `sequence:`, a `template` blueprint defines template entities.
 
@@ -235,7 +235,8 @@ mode: restart                                # re-trigger resets the timer
 max_exceeded: silent
 
 variables:
-  brightness_pct: !input brightness          # expose input for use in a template
+  brightness_pct: !input brightness          # expose inputs for use in a template
+  motion_entity: !input motion_sensor
 
 triggers:
   - trigger: state
@@ -247,10 +248,7 @@ actions:
     target: !input target_light              # target selector → passed straight to target:
     data:
       brightness_pct: "{{ brightness_pct }}" # variable, not !input, inside the template
-  - wait_for_trigger:
-      - trigger: state
-        entity_id: !input motion_sensor
-        to: "off"
+  - wait_template: "{{ is_state(motion_entity, 'off') }}"   # also passes if motion has already stopped
   - delay:
       seconds: !input no_motion_wait
   - action: light.turn_off
@@ -265,7 +263,7 @@ actions:
 | Hardcoded `light.living_room` in the body | `!input` with a selector | Hardcoding defeats the entire purpose of a blueprint — it can't be reused |
 | `!input` used directly in a template (`{{ !input x }}`) | Bind to a `variables:` entry, use the variable | `!input` is a YAML tag, not a template value — the template errors or ignores it |
 | State-based template in `trigger_variables:` | Move logic into a template condition/trigger | `trigger_variables` allows limited templates only (no `states()`) |
-| No `source_url` | Set it to the file's canonical URL | Enables in-place re-import/updates and sharing |
+| No `source_url` on a published blueprint | Set it to the file's canonical URL | Enables in-place re-import/updates and sharing |
 | No `default:` on tuning inputs | Add a sensible `default:` | Makes the input optional and the blueprint usable out of the box |
 | `default:` on the entity the blueprint controls | Leave it required (no default) | There's no universally-correct entity; the user must choose |
 | `entity` selector where you pass to `target:` | Use a `target` selector | `target` lets users pick areas/devices too and drops straight into `target:` |

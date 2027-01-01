@@ -34,14 +34,14 @@ Best practices for controlling devices, triggering from buttons and remotes, and
 
 ### The Core Problem
 
-`device_id` is a Home Assistant internal identifier that **changes when a device is re-added** (e.g., after Zigbee mesh repair, integration re-setup, or hardware replacement). Automations using `device_id` will break silently.
+`device_id` is an opaque Home Assistant identifier that nobody can edit. HA gives a device its old ID back when it is re-added with the same identifiers (within 30 days if its integration was removed). Some devices return with new ones, such as a Matter device without a usable serial number, and **replaced hardware gets a new ID**. Every automation that uses the old ID must then be changed.
 
-`entity_id` is user-controllable, stable across device re-adds, and can be renamed for clarity.
+`entity_id` is user-controllable: give the new device's entity the old ID, and every automation works again.
 
 ### Device Triggers vs State Triggers
 
 ```yaml
-# WRONG — device_id changes if device is re-added
+# WRONG — device_id changes when the device is replaced
 triggers:
   - trigger: device
     device_id: abc123def456
@@ -62,7 +62,7 @@ The only cases where `device_id` might be acceptable:
 
 1. **Device-only triggers** - Some devices expose triggers without entities (see Zigbee section)
 2. **Temporary automations** - Quick tests you'll delete
-3. **UI-created automations** - The UI defaults to device triggers; convert to entity triggers for production
+3. **Existing UI-created automations** - Older ones often use device triggers; convert to entity triggers for production
 
 ---
 
@@ -87,7 +87,7 @@ actions:
 |------|----------|-------------|
 | `entity_id` | Specific entities | ✅ Stable (recommended) |
 | `area_id` | All entities in a room | ✅ Stable |
-| `device_id` | All entities on a device | ❌ Changes on re-add |
+| `device_id` | All entities on a device | ❌ Changes when the device is replaced |
 
 ### Multiple Targets
 
@@ -149,7 +149,9 @@ Two Zigbee stacks need a check first:
 - **Zigbee2MQTT's event entities are experimental and off by default.** They need
   `homeassistant: {experimental_event_entities: true}`, and Z2M documents both the feature
   and its event-type names as subject to change. Prefer its autodiscovered `device` trigger
-  or an `mqtt` trigger unless the user has already opted in.
+  or an `mqtt` trigger unless the user has already opted in. There, `1_single` on a multi-button
+  remote becomes `event_type: single` plus a `button` attribute: add a condition on
+  `trigger.to_state.attributes.button`, or the trigger fires for every button.
 
 ### Standard event types: `button.*` triggers (2026.12+)
 
@@ -231,10 +233,14 @@ triggers:
         - short_release   # values are integration-defined; read them off the entity
 ```
 
-A plain `state` trigger on the entity fires on *any* event
-type, which is the right choice only when you genuinely want all of them.
+A plain `state` trigger on the entity fires on *any* event type, and also when the entity
+becomes `unavailable` and when it comes back, as if the button had been pressed. To react to
+every type, list them all in `event.received`, or add `not_from: unavailable` and
+`not_to: [unavailable, unknown]`. Do not put `unknown` in `not_from`: it is the state before
+the first press.
 
-No double-press value in `event_types` means the device does not report one. For example, HA's
+No double-press value in `event_types` means the entity does not report one. Check the
+integration's device triggers and bus event before saying the device cannot. For example, HA's
 Hue integration leaves `double_short_release` out of every Hue button's `event_types`. Say
 so, and offer to count two presses within a short window instead of inventing a value.
 
@@ -291,9 +297,9 @@ triggers:
 
 #### Z2M Device Trigger Discovery
 
-1. Open your device in **Settings → Devices**
-2. Look for available triggers under "Automations"
-3. The UI will show valid trigger types and subtypes
+1. Press every button once, in each way (single, double, hold). Z2M announces a trigger only after its first use
+2. In the automation editor, add a trigger, choose **Device**, and pick the remote
+3. The list shows the valid trigger types and subtypes
 
 ### Z2M vs ZHA Comparison
 
@@ -342,14 +348,19 @@ actions:
 ### Climate
 
 ```yaml
-# Set temperature with HVAC mode
+# Set HVAC mode and temperature. Two actions: some integrations (Shelly, deCONZ)
+# silently ignore hvac_mode in climate.set_temperature
 actions:
+  - action: climate.set_hvac_mode
+    target:
+      entity_id: climate.living_room
+    data:
+      hvac_mode: heat
   - action: climate.set_temperature
     target:
       entity_id: climate.living_room
     data:
       temperature: 22
-      hvac_mode: heat
 
 # Set preset mode
 actions:
@@ -382,7 +393,7 @@ actions:
 
 **Speed (2026.9+):** `cover.open_cover`, `cover.close_cover` and `cover.set_cover_position`
 take an optional `speed`. The values are per entity: read its `supported_speeds` attribute and
-pass one of those strings. A value outside that list raises a validation error. A cover with no
+pass one of those strings. A value outside that list is ignored and the cover moves at its normal speed (2026.9 and 2026.10 raised a validation error). A cover with no
 `supported_speeds` ignores the option and moves at its normal speed.
 
 ```yaml
@@ -508,7 +519,7 @@ actions:
     response_variable: forecast
   - action: notify.mobile_app_phone
     data:
-      message: "Tomorrow's high: {{ forecast['weather.home'].forecast[0].temperature }}°C"
+      message: "Next hour: {{ forecast['weather.home'].forecast[0].temperature }}{{ state_attr('weather.home', 'temperature_unit') }}"
 ```
 
 ---
@@ -518,7 +529,7 @@ actions:
 ### Using entity_id in data instead of target
 
 ```yaml
-# WRONG — entity_id inside data: is the pre-2024.8 form
+# WRONG — entity_id inside data: is the old form (HA still accepts it)
 actions:
   - action: light.turn_on
     data:
@@ -537,13 +548,13 @@ actions:
 ### Hardcoding device_id for regular devices
 
 ```yaml
-# WRONG — breaks on device re-add
+# WRONG — breaks when the device is replaced
 actions:
   - action: light.turn_on
     target:
       device_id: abc123def456
 
-# RIGHT — entity_id survives a device re-add
+# RIGHT — entity_id can be moved to the replacement device
 actions:
   - action: light.turn_on
     target:
@@ -591,7 +602,7 @@ Read left to right and stop at the first column that applies.
 
 | Device type | Purpose-specific (check first) | Generic fallback | Zigbee specifics |
 |-------------|-------------------------------|------------------|------------------|
-| Button/Remote | `button.pressed` / `button.held` / `button.hold_ended` when the entity has `device_class: button` and `event_types` has the standard type for that gesture (2026.12+), otherwise `event.received` with the gesture's own value from `event_types`; if there is none, check the integration's device triggers or bus event before calling the gesture unavailable | `state` on the `event.*` entity (fires on any event type) | ZHA without an `event.*` entity: `event` trigger on `zha_event` + `device_ieee`. Z2M: `device` or `mqtt` trigger |
+| Button/Remote | `button.pressed` / `button.held` / `button.hold_ended` when the entity has `device_class: button` and `event_types` has the standard type for that gesture (2026.12+), otherwise `event.received` with the gesture's own value from `event_types`; if there is none, check the integration's device triggers or bus event before calling the gesture unavailable | `state` on the `event.*` entity with `not_from: unavailable` and `not_to: [unavailable, unknown]` (any event type) | ZHA without an `event.*` entity: `event` trigger on `zha_event` + `device_ieee`. Z2M: `device` or `mqtt` trigger |
 | Motion sensor | `motion.detected` / `motion.cleared` | `state` | — |
 | Door/Window | `door.opened` / `door.closed`, `window.opened` / `window.closed` | `state` | — |
 | Temperature | `temperature.crossed_threshold` / `temperature.changed` | `numeric_state` or `state` | — |

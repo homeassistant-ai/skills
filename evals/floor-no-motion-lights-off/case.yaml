@@ -53,7 +53,7 @@ graders:
   # condition item (the trigger type is `uses-cleared-trigger`'s job).
   - type: regex
     name: waits-ten-minutes
-    pattern: '^([ \t]*)-[ \t]*(?:trigger|platform|condition):[ \t]*(?:occupancy|motion)\.(?:cleared|is_not_detected)\b[^\n]*(?:\n\1[ \t]+[^\n]*)*?\n\1[ \t]+[^\n]*?\bfor"?\s*:\s*(?:"?0?0:10:00"?|\{?\s*"?minutes"?\s*:\s*10\b)|(?<![\s\S])(?![\s\S]*^[ \t]*-[ \t]*(?:trigger|platform|condition):[ \t]*(?:occupancy|motion)\.(?:cleared|is_not_detected)\b)[\s\S]*^([ \t]*)-[ \t]*(?:trigger|platform|condition):[^\n]*(?:\n\2[ \t]+[^\n]*)*?\n\2[ \t]+[^\n]*?\bfor"?\s*:\s*(?:"?0?0:10:00"?|\{?\s*"?minutes"?\s*:\s*10\b)'
+    pattern: '^([ \t]*)-[ \t]*(?:trigger|platform|condition):[ \t]*(?:occupancy|motion)\.(?:cleared|is_not_detected)\b[^\n]*(?:\n\1[ \t]+[^\n]*)*?\n\1[ \t]+[^\n]*?\bfor"?\s*:\s*(?:"?0?0:10:00"?|\{?\s*(?:"?hours"?\s*:\s*0+\s*,?\s*)?"?minutes"?\s*:\s*10\b)|(?<![\s\S])(?![\s\S]*^[ \t]*-[ \t]*(?:trigger|platform|condition):[ \t]*(?:occupancy|motion)\.(?:cleared|is_not_detected)\b)[\s\S]*^([ \t]*)-[ \t]*(?:trigger|platform|condition):[^\n]*(?:\n\2[ \t]+[^\n]*)*?\n\2[ \t]+[^\n]*?\bfor"?\s*:\s*(?:"?0?0:10:00"?|\{?\s*(?:"?hours"?\s*:\s*0+\s*,?\s*)?"?minutes"?\s*:\s*10\b)'
     flags: m
     match: contains
 

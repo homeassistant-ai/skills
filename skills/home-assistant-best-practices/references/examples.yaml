@@ -15,17 +15,17 @@
 # -----------------------------------------------------------------------------
 # EXAMPLE 1: Motion-Activated Light (restart mode)
 # -----------------------------------------------------------------------------
-# Demonstrates: restart mode, state trigger, native time condition, wait_for_trigger
+# Demonstrates: restart mode, state trigger, native time condition, wait_template
 # Best practice: Use restart mode so re-triggering resets the timeout
 # Since 2026.7, prefer `trigger: motion.detected` with `target: {area_id: hallway}` for
 # the trigger — see triggers-and-conditions.md#purpose-specific-triggers--conditions-default-since-20267.
 # The state trigger is kept
-# here because wait_for_trigger below reuses the same entity.
+# here because wait_template below reuses the same entity.
 
 ---
 id: motion_light_hallway
 alias: "Hallway Motion Light"
-description: "Turn on hallway light when motion detected, auto-off after 3 minutes"
+description: "Turn on hallway light when motion detected, auto-off 3 minutes after it stops"
 mode: restart  # Re-trigger resets the timer
 
 triggers:
@@ -47,16 +47,12 @@ actions:
       brightness_pct: 80
       transition: 1
 
-  # wait_for_trigger - event-driven, waits for the change
-  - wait_for_trigger:
-      - trigger: state
-        entity_id: binary_sensor.hallway_motion
-        to: "off"
-        for:
-          minutes: 3
-    timeout:
-      minutes: 10
-    continue_on_timeout: true
+  # wait_template, not wait_for_trigger: it also works when motion has already stopped.
+  # It waits for 3 minutes without motion, so motion after 23:00 keeps the light on too.
+  # now() re-checks once a minute. No timeout: it would turn the light off during motion.
+  - wait_template: >
+      {{ is_state('binary_sensor.hallway_motion', 'off')
+         and now() - states.binary_sensor.hallway_motion.last_changed >= timedelta(minutes=3) }}
 
   - action: light.turn_off
     target:
@@ -147,6 +143,7 @@ triggers:
   - trigger: state
     entity_id: lock.front_door
     to: "unlocked"
+    not_from: ["unavailable", "unknown"]  # no alert when the lock reconnects
 
 conditions:
   # Native not + state condition with attribute check - no template
@@ -161,7 +158,7 @@ actions:
   - action: notify.mobile_app_phone
     data:
       title: "Front Door Unlocked"
-      message: "Unlocked by {{ state_attr('lock.front_door', 'changed_by') }}"
+      message: "Unlocked by {{ state_attr('lock.front_door', 'changed_by') or 'unknown' }}"
       data:
         tag: "door-unlock"
 
@@ -267,7 +264,7 @@ fields:
         min: 60
         max: 75
         unit_of_measurement: "°F"
-    default: 68
+    default: 68  # only fills in the form; a call without the field leaves it undefined
 sequence:
   - action: light.turn_off
     target:
@@ -282,16 +279,22 @@ sequence:
         - lock.front_door
         - lock.back_door
 
+  # Separate actions: some integrations ignore hvac_mode in set_temperature
+  - action: climate.set_hvac_mode
+    target:
+      entity_id: climate.main
+    data:
+      hvac_mode: heat
+
   - action: climate.set_temperature
     target:
       entity_id: climate.main
     data:
-      temperature: "{{ sleep_temp }}"
-      hvac_mode: heat
+      temperature: "{{ sleep_temp | default(68) }}"
 
   - action: notify.mobile_app_phone
     data:
-      message: "Good night! Lights off, doors locked, thermostat set to {{ sleep_temp }}°F."
+      message: "Good night! Lights off, doors locked, thermostat set to {{ sleep_temp | default(68) }}°F."
 
 
 # -----------------------------------------------------------------------------

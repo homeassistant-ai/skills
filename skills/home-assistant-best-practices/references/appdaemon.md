@@ -171,12 +171,16 @@ Use `call_service` for any domain/service not covered by convenience methods.
 **Format: `domain/service_name` (slash, not dot).**
 
 ```python
-# Climate
+# Climate (two calls: some integrations ignore hvac_mode in set_temperature)
+self.call_service(
+    "climate/set_hvac_mode",
+    entity_id="climate.living_room",
+    hvac_mode="heat"
+)
 self.call_service(
     "climate/set_temperature",
     entity_id="climate.living_room",
-    temperature=22,
-    hvac_mode="heat"
+    temperature=22
 )
 
 # Notify
