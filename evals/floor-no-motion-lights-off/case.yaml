@@ -34,7 +34,7 @@ graders:
   # ID: `floor_id: upstairs` on a line indented under that item.
   - type: regex
     name: trigger-targets-the-floor
-    pattern: '^([ \t]*)-[ \t]*(?:trigger|platform):[ \t]*(?:occupancy|motion)\.cleared\b[^\n]*(?:\n\1[ \t]+[^\n]*)*?\n\1[ \t]+[^\n]*?\bfloor_id"?[ \t]*:[ \t]*(?:\[[ \t]*|\n\1[ \t]+-[ \t]*)?["'']?upstairs\b'
+    pattern: '^([ \t]*)-[ \t]*(?:trigger|platform):[ \t]*(?:occupancy|motion)\.cleared\b[^\n]*(?:\n\1[ \t][^\n]*)*?\n\1[ \t]+[^\n]*?\bfloor_id"?[ \t]*:[ \t]*(?:\[[ \t]*|\n\1[ \t]+-[ \t]*)?["'']?upstairs\b'
     flags: m
     match: contains
 
@@ -43,7 +43,7 @@ graders:
   # `last` (pre-2026.6) and `each` do not.
   - type: regex
     name: waits-for-all-sensors
-    pattern: '^([ \t]*)-[ \t]*(?:trigger|platform|condition):[ \t]*(?:occupancy|motion)\.(?:cleared|is_not_detected)\b[^\n]*(?:\n\1[ \t]+[^\n]*)*?\n\1[ \t]+[^\n]*?\bbehavior"?\s*:\s*"?all\b'
+    pattern: '^([ \t]*)-[ \t]*(?:trigger|platform|condition):[ \t]*(?:occupancy|motion)\.(?:cleared|is_not_detected)\b[^\n]*(?:\n\1[ \t][^\n]*)*?\n\1[ \t]+[^\n]*?\bbehavior"?\s*:\s*"?all\b'
     flags: m
     match: contains
 
@@ -53,13 +53,13 @@ graders:
   # condition item (the trigger type is `uses-cleared-trigger`'s job).
   - type: regex
     name: waits-ten-minutes
-    pattern: '^([ \t]*)-[ \t]*(?:trigger|platform|condition):[ \t]*(?:occupancy|motion)\.(?:cleared|is_not_detected)\b[^\n]*(?:\n\1[ \t]+[^\n]*)*?\n\1[ \t]+[^\n]*?\bfor"?\s*:\s*(?:"?0?0:10:00"?|\{?\s*(?:"?hours"?\s*:\s*0+\s*,?\s*)?"?minutes"?\s*:\s*10\b)|(?<![\s\S])(?![\s\S]*^[ \t]*-[ \t]*(?:trigger|platform|condition):[ \t]*(?:occupancy|motion)\.(?:cleared|is_not_detected)\b)[\s\S]*^([ \t]*)-[ \t]*(?:trigger|platform|condition):[^\n]*(?:\n\2[ \t]+[^\n]*)*?\n\2[ \t]+[^\n]*?\bfor"?\s*:\s*(?:"?0?0:10:00"?|\{?\s*(?:"?hours"?\s*:\s*0+\s*,?\s*)?"?minutes"?\s*:\s*10\b)'
+    pattern: '^([ \t]*)-[ \t]*(?:trigger|platform|condition):[ \t]*(?:occupancy|motion)\.(?:cleared|is_not_detected)\b[^\n]*(?:\n\1[ \t][^\n]*)*?\n\1[ \t]+[^\n]*?\bfor"?\s*:\s*(?:"?0?0:10:00"?|\{?\s*(?:"?hours"?\s*:\s*0+\s*,?\s*)?"?minutes"?\s*:\s*10\b)|(?<![\s\S])(?![\s\S]*^[ \t]*-[ \t]*(?:trigger|platform|condition):[ \t]*(?:occupancy|motion)\.(?:cleared|is_not_detected)\b)[\s\S]*^([ \t]*)-[ \t]*(?:trigger|platform|condition):[^\n]*(?:\n\2[ \t][^\n]*)*?\n\2[ \t]+[^\n]*?\bfor"?\s*:\s*(?:"?0?0:10:00"?|\{?\s*(?:"?hours"?\s*:\s*0+\s*,?\s*)?"?minutes"?\s*:\s*10\b)'
     flags: m
     match: contains
 
   - type: regex
     name: action-targets-the-floor
-    pattern: '^([ \t]*)-[ \t]*(?:action|service):[ \t]*light\.turn_off\b[^\n]*(?:\n\1[ \t]+[^\n]*)*?\n\1[ \t]+[^\n]*?\bfloor_id"?[ \t]*:[ \t]*(?:\[[ \t]*|\n\1[ \t]+-[ \t]*)?["'']?upstairs\b'
+    pattern: '^([ \t]*)-[ \t]*(?:action|service):[ \t]*light\.turn_off\b[^\n]*(?:\n\1[ \t][^\n]*)*?\n\1[ \t]+[^\n]*?\bfloor_id"?[ \t]*:[ \t]*(?:\[[ \t]*|\n\1[ \t]+-[ \t]*)?["'']?upstairs\b'
     flags: m
     match: contains
 

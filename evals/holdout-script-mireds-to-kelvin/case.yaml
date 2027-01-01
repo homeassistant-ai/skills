@@ -39,7 +39,7 @@ graders:
   # does not fail it.
   - type: regex
     name: converts-to-kelvin
-    pattern: '^([ \t]*)-[ \t]*(?:action|service):[ \t]*light\.turn_on\b[^\n]*(?!(?:\n\1[ \t]+[^\n]*)*?\n\1[ \t]+"?color_temp"?[ \t]*:)(?:\n\1[ \t]+[^\n]*)*?\n\1[ \t]+[^\n#]*?\bcolor_temp_kelvin"?[ \t]*:[ \t]*"?(?:39[5-9]\d|40[0-4]\d|4050)\b'
+    pattern: '^([ \t]*)-[ \t]*(?:action|service):[ \t]*light\.turn_on\b[^\n]*(?!(?:\n\1[ \t][^\n]*)*?\n\1[ \t]+"?color_temp"?[ \t]*:)(?:\n\1[ \t][^\n]*)*?\n\1[ \t]+[^\n#]*?\bcolor_temp_kelvin"?[ \t]*:[ \t]*"?(?:39[5-9]\d|40[0-4]\d|4050)\b'
     flags: m
     match: contains
 
